@@ -1,0 +1,20 @@
+#root .spare-money-card { margin: 0 0 24px; padding: 24px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); color: var(--ink); }
+#root .spare-money-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+#root .spare-money-heading h2 { margin: 0; font-size: 20px; }
+#root .spare-money-heading p { margin: 6px 0 0; color: var(--text-secondary); font-size: 13px; }
+#root .spare-money-result { font-size: 30px; font-weight: 800; color: var(--green-dark); white-space: nowrap; }
+#root .spare-money-result.is-negative { color: var(--danger, #ef5b55); }
+#root .spare-money-form { display: flex; align-items: flex-end; gap: 12px; margin-top: 20px; }
+#root .spare-money-form label { display: grid; gap: 8px; font-size: 13px; font-weight: 600; }
+#root .spare-money-form input { min-width: 220px; padding: 11px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 16px; }
+#root .spare-money-hint { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+#root .spare-money-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 16px; padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--border-strong); }
+#root .spare-money-breakdown > div { display: grid; gap: 8px; }
+#root .spare-money-breakdown span { color: var(--text-secondary); font-size: 12px; }
+#root .spare-money-breakdown b { font-size: 17px; }
+@media (max-width: 600px) {
+  #root .spare-money-card { padding: 16px; }
+  #root .spare-money-heading { align-items: flex-start; flex-direction: column; }
+  #root .spare-money-form { align-items: stretch; flex-direction: column; }
+  #root .spare-money-form input { min-width: 0; width: 100%; box-sizing: border-box; }
+}

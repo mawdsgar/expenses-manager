@@ -6,6 +6,7 @@ import { useAllowancePayments } from './hooks/useAllowancePayments';
 import { allowanceRemaining } from './utils/allowanceRemaining';
 import { HouseholdTransfers } from './components/HouseholdTransfers';
 import { PersonalAllowance } from './components/PersonalAllowance';
+import { SpareMoney } from './components/SpareMoney';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { AddIncomeModal } from './components/AddIncomeModal';
 import { RenovationPlanner } from './features/renovation/RenovationPlanner';
@@ -80,6 +81,7 @@ function App() {
     return saved ? JSON.parse(saved) : ['Natwest', 'Monzo'];
   });
 
+  const [cashflowData, setCashflowData] = useState({ incomesLoaded: false, expensesLoaded: false, error: '' });
   const [payingIncomeId, setPayingIncomeId] = useState<string | null>(null);
   const incomePaymentLock = useRef(false);
   const [incomePaymentErrors, setIncomePaymentErrors] = useState<Record<string, string>>({});
@@ -215,12 +217,16 @@ function App() {
   // On mount: if Supabase enabled, load incomes, expenses, and savings from DB
   useEffect(() => {
     const loadIncomes = async () => {
-      if (!supabaseEnabled) return;
+      if (!supabaseEnabled) {
+        setCashflowData(previous => ({ ...previous, incomesLoaded: true }));
+        return;
+      }
       const { data, error } = await supabase
         .from('incomes')
         .select('*')
         .order('due_date', { ascending: true });
       if (error) {
+        setCashflowData(previous => ({ ...previous, incomesLoaded: true, error: 'Could not load income for the spare money calculation.' }));
         console.error('Failed to load incomes from Supabase:', error.message);
         return;
       }
@@ -234,15 +240,20 @@ function App() {
         isSalary: Boolean(row.is_salary),
       }));
       setIncomes(mapped);
+      setCashflowData(previous => ({ ...previous, incomesLoaded: true }));
     };
 
     const loadExpenses = async () => {
-      if (!supabaseEnabled) return;
+      if (!supabaseEnabled) {
+        setCashflowData(previous => ({ ...previous, expensesLoaded: true }));
+        return;
+      }
       const { data, error } = await supabase
         .from('expenses')
         .select('*')
         .order('due_date', { ascending: true });
       if (error) {
+        setCashflowData(previous => ({ ...previous, expensesLoaded: true, error: 'Could not load expenses for the spare money calculation.' }));
         console.error('Failed to load expenses from Supabase:', error.message);
         return;
       }
@@ -261,6 +272,7 @@ function App() {
         account: row.account,
       }));
       setExpenses(mapped);
+      setCashflowData(previous => ({ ...previous, expensesLoaded: true }));
     };
 
     const loadSavings = async () => {
@@ -295,6 +307,7 @@ function App() {
         .order('created_at', { ascending: false })
         .limit(1);
       if (error) {
+        setCashflowData(previous => ({ ...previous, error: 'Could not load allowances for the spare money calculation.' }));
         console.error('Failed to load allowances from Supabase:', error.message);
         setAllowancesLoaded(true);
         return;
@@ -1308,6 +1321,12 @@ function App() {
             </div>
           </div>
         </section>
+
+        <SpareMoney incomes={incomes} expenses={expenses} payday={payPeriod ? primaryPayDate : null}
+          today={today} bankHolidays={bankHolidayDates}
+          remainingAllowances={[remainingPersonal1, remainingPersonal2, remainingHousehold]}
+          loading={cashflowLoading || !cashflowData.incomesLoaded || !cashflowData.expensesLoaded || !bankHolidaysLoaded}
+          error={cashflowData.error || allowancePayments.error} />
 
         {/* Dashboard Grid */}
         <div className={`dashboard-grid${dashboardCollapsed ? ' dashboard-grid-collapsed' : ''}`}>
