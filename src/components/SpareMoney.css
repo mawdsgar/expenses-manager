@@ -36,7 +36,7 @@
 @media (max-width: 600px) {
   #root .spare-money-card { padding: 16px; }
   #root .spare-money-workbench { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  #root .spare-money-entry { max-width: 240px; }
+  #root .spare-money-entry { width: 100%; max-width: 240px; justify-self: center; }
   #root .spare-money-content { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
