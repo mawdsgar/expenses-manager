@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calculator, Delete } from 'lucide-react';
+import { Calculator, Delete } from 'lucide-react';
 import type { Expense, Income } from '../types/expense';
 import { calculateSpareMoney, JOINT_OVERDRAFT } from '../utils/spareMoney';
 import { applyBalanceKey } from '../utils/balanceKeypad';
@@ -14,7 +14,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
   bankHolidays: ReadonlySet<string>; remainingAllowances: number[];
   loading: boolean; error: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [hasCalculated, setHasCalculated] = useState(false);
   const [saved, setSaved] = useState<Balance | null>(null);
   const [draft, setDraft] = useState('');
   const [balanceLoading, setBalanceLoading] = useState(true);
@@ -57,6 +57,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
       const balance: Balance = { balance: Math.round(Number(draft) * 100) / 100, updated_at: new Date().toISOString() };
       localStorage.setItem(storageKey, JSON.stringify(balance));
       setSaved(balance);
+      setHasCalculated(true);
       setDraft(balance.balance.toFixed(2));
       replaceOnDigit.current = true;
     } catch {
@@ -73,22 +74,12 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
   }) : null;
 
   return <section className="spare-money-card" aria-labelledby="spare-money-title">
-    <button type="button" className="spare-money-heading spare-money-toggle"
-      aria-label="Spare Money Calculator" aria-expanded={expanded} aria-controls="spare-money-breakdown"
-      onClick={() => setExpanded(previous => !previous)}>
-      <div>
-        <span id="spare-money-title" className="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Calculator size={22} /></span>Spare Money Calculator</span>
-      </div>
-      <span className="spare-money-summary-actions">
-      <output key={`${saved?.updated_at ?? "empty"}/${result?.spare ?? "pending"}`} className={`spare-money-result${result && result.spare < 0 ? ' is-negative' : ''}`} aria-live="polite">
-        {pending ? 'Loading…' : unavailable ? 'Unavailable' : result ? money(result.spare) : '—'}
-      </output>
-      <ChevronDown className={`spare-money-chevron${expanded ? ' is-expanded' : ''}`} size={20} aria-hidden="true" />
-      </span>
-    </button>
-        <p className="spare-money-intro">Enter your NatWest Joint account balance to work out how much spare money you have until your next payday.</p>
-
-
+    <div className="spare-money-heading">
+      <h2 id="spare-money-title" className="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Calculator size={20} /></span>Spare Money Calculator</h2>
+    </div>
+    <p className="spare-money-intro">Enter your NatWest Joint account balance to work out how much spare money you have until your next payday.</p>
+    <div className="spare-money-workbench">
+    <div className="spare-money-entry">
     <form className="spare-money-form calculator-form" onSubmit={event => { event.preventDefault(); void save(); }}>
       <div className="balance-calculator">
         <div className="balance-calculator-brand"><Calculator size={15} aria-hidden="true" /><span>NATWEST JOINT</span><span className="calculator-power-light" aria-hidden="true" /></div>
@@ -105,10 +96,14 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
         </label>
         <div className="balance-calculator-keys" role="group" aria-label="Balance calculator keypad">
           {[
-            { key: 'clear', label: 'C', name: 'Clear balance' },
-            { key: 'sign', label: '+/−', name: 'Toggle positive or negative balance' },
+            ...['7', '8', '9'].map(key => ({ key, label: key, name: key })),
             { key: 'backspace', label: '⌫', name: 'Delete last digit' },
-            ...['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.'].map(key => ({ key, label: key, name: key === '.' ? 'Decimal point' : key })),
+            ...['4', '5', '6'].map(key => ({ key, label: key, name: key })),
+            { key: 'clear', label: 'C', name: 'Clear balance' },
+            ...['1', '2', '3'].map(key => ({ key, label: key, name: key })),
+            { key: 'sign', label: '+/−', name: 'Toggle positive or negative balance' },
+            { key: '0', label: '0', name: '0' },
+            { key: '.', label: '.', name: 'Decimal point' },
           ].map(({ key, label, name }) => <button key={key} type="button"
             className={`calculator-key${['clear', 'sign', 'backspace'].includes(key) ? ' calculator-key-function' : ''}`}
             aria-label={name} disabled={balanceLoading || busy || !!loadError}
@@ -123,14 +118,17 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
             <span aria-hidden="true">=</span><small>{busy ? 'Calculating…' : 'Calculate'}</small>
           </button>
         </div>
-        <p className="calculator-keyboard-hint">Tap the keys or type your balance. Press = to calculate.</p>
       </div>
     </form>
     <p id="joint-balance-hint" className="spare-money-hint">Enter the balance before adding your overdraft, using a minus sign if overdrawn. The £200 overdraft is added automatically.</p>
     {saveError && <p role="alert">{saveError}</p>}
     {unavailable && <p role="alert">{unavailable} <button className="btn-control" type="button" onClick={() => loadError ? setRevision(value => value + 1) : window.location.reload()}>Retry</button></p>}
-    {!pending && !saved && !loadError && <p>Ready when you are — enter your balance above to get started.</p>}
-    <div id="spare-money-breakdown" className="spare-money-content" hidden={!expanded}>
+    </div>
+    {hasCalculated && <div id="spare-money-breakdown" className="spare-money-content" aria-live="polite">
+      <h3>Your spare money</h3>
+      <output key={`${saved?.updated_at ?? "empty"}/${result?.spare ?? "pending"}`} className={`spare-money-result${result && result.spare < 0 ? ' is-negative' : ''}`}>
+        {pending ? 'Loading…' : unavailable ? 'Unavailable' : result ? money(result.spare) : '—'}
+      </output>
         <p>{payday ? `Before ${payday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set a primary monthly income to calculate spare money.'}</p>
     {result && <div className="spare-money-breakdown">
       <div><span>Joint account balance</span><b>{money(saved!.balance)}</b></div>
@@ -140,6 +138,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
       <div><span>Allowances still to pay</span><b>− {money(result.allowances)}</b></div>
     </div>}
     <p className="spare-money-hint">Includes outstanding expenses across all accounts. The next primary payday starts a new period and is excluded.</p>
+    </div>}
     </div>
   </section>;
 }
