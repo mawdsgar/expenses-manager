@@ -4463,19 +4463,19 @@ button {
   #root .expense-section .expense-table tbody { padding: 0 10px 10px; }
   #root .expense-section .expense-table tbody tr {
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
     grid-template-areas: "paid payee amount" "paid due actions";
     align-items: center;
     column-gap: 8px;
-    row-gap: 0;
+    row-gap: 2px;
     margin-top: 8px;
-    padding: 4px 8px;
+    padding: 6px 10px 6px 4px;
     border-radius: 9px;
   }
   #root .expense-section .expense-table td { width: auto; min-width: 0; padding: 0; border: 0; font-size: 12px; line-height: 1.35; }
   #root .expense-section .expense-table td::before { display: none; }
-  #root .expense-section .expense-table td[data-label='Paid'] { grid-area: paid; align-self: stretch; }
-  #root .expense-section .payment-status-cell { display: flex; height: 100%; align-items: center; justify-content: center; }
+  #root .expense-section .expense-table td[data-label='Paid'] { grid-area: paid; align-self: stretch; justify-self: start; width: 30px; }
+  #root .expense-section .payment-status-cell { display: flex; width: 30px; min-width: 0; height: 100%; margin: 0; gap: 0; align-items: center; justify-content: center; cursor: pointer; }
   #root .expense-section .paid-checkbox { width: 22px; height: 22px; margin: 0; cursor: pointer; }
   #root .expense-section .expense-table td[data-label='Payee'] { grid-area: payee; padding: 1px 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
   #root .expense-section .expense-table td[data-label='Amount'] { grid-area: amount; justify-self: end; padding: 1px 0; text-align: right; }
