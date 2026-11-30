@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import type { Expense, Income } from '../types/expense';
 import { calculateSpareMoney, JOINT_OVERDRAFT } from '../utils/spareMoney';
 import './SpareMoney.css';
@@ -71,10 +72,11 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
   return <section className="spare-money-card" aria-labelledby="spare-money-title">
     <div className="spare-money-heading">
       <div>
-        <h2 id="spare-money-title">Spare money until payday</h2>
+        <h2 id="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Sparkles size={22} /></span>Spare money until payday</h2>
+        <p className="spare-money-intro">Enter your NatWest Joint account balance to work out how much spare money you have until your next payday.</p>
         <p>{payday ? `Before ${payday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set a primary monthly income to calculate spare money.'}</p>
       </div>
-      <output className={`spare-money-result${result && result.spare < 0 ? ' is-negative' : ''}`} aria-live="polite">
+      <output key={`${saved?.updated_at ?? "empty"}/${result?.spare ?? "pending"}`} className={`spare-money-result${result && result.spare < 0 ? ' is-negative' : ''}`} aria-live="polite">
         {pending ? 'Loading…' : unavailable ? 'Unavailable' : result ? money(result.spare) : '—'}
       </output>
     </div>
@@ -84,13 +86,13 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
           value={draft} onChange={event => setDraft(event.target.value)} required disabled={balanceLoading || busy || !!loadError}
           aria-describedby="joint-balance-hint" placeholder="Enter current balance" />
       </label>
-      <button className="btn-control" type="submit" disabled={!valid || balanceLoading || busy || !!loadError}>{busy ? 'Saving…' : 'Save balance'}</button>
+      <button className="btn-control" type="submit" disabled={!valid || balanceLoading || busy || !!loadError}>{busy ? 'Calculating…' : 'Calculate spare money'}</button>
     </form>
     <p id="joint-balance-hint" className="spare-money-hint">Enter the balance before adding your overdraft, using a minus sign if overdrawn. The £200 overdraft is added automatically.</p>
     {saveError && <p role="alert">{saveError}</p>}
     {unavailable && <p role="alert">{unavailable} <button className="btn-control" type="button" onClick={() => loadError ? setRevision(value => value + 1) : window.location.reload()}>Retry</button></p>}
-    {!pending && !saved && !loadError && <p>Save your current balance to see how much is spare.</p>}
-    {saved && <p className="spare-money-hint">Balance saved in this browser {new Date(saved.updated_at).toLocaleString('en-GB')}. Update it for a fresh calculation.{dirty ? ' Save your changes to recalculate.' : ''}</p>}
+    {!pending && !saved && !loadError && <p>Ready when you are — enter your balance above to get started.</p>}
+    {saved && <p className="spare-money-hint">Balance saved in this browser {new Date(saved.updated_at).toLocaleString('en-GB')}. Update it for a fresh calculation.{dirty ? ' Calculate again to update your result.' : ''}</p>}
     {result && <div className="spare-money-breakdown">
       <div><span>Joint account balance</span><b>{money(saved!.balance)}</b></div>
       <div><span>Overdraft</span><b>+ {money(JOINT_OVERDRAFT)}</b></div>

@@ -18,3 +18,28 @@
   #root .spare-money-form { align-items: stretch; flex-direction: column; }
   #root .spare-money-form input { min-width: 0; width: 100%; box-sizing: border-box; }
 }
+
+#root .spare-money-card { animation: spare-money-enter 450ms ease-out both; }
+#root .spare-money-heading h2 { display: flex; align-items: center; gap: 10px; }
+#root .spare-money-sparkle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--green-dark) 12%, transparent); color: var(--green-dark); }
+#root .spare-money-sparkle svg { animation: spare-money-sparkle 1800ms ease-in-out 2; }
+#root .spare-money-heading .spare-money-intro { max-width: 620px; font-size: 15px; line-height: 1.6; margin-top: 10px; }
+#root .spare-money-result { display: inline-block; animation: spare-money-reveal 400ms ease-out both; }
+#root .spare-money-form input { transition: border-color 180ms ease, box-shadow 180ms ease; }
+#root .spare-money-form input:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 2px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--green-dark) 12%, transparent); }
+#root .spare-money-form .btn-control { transition: transform 180ms ease, box-shadow 180ms ease; }
+#root .spare-money-form .btn-control:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 12px color-mix(in srgb, var(--green-dark) 15%, transparent); }
+#root .spare-money-form .btn-control:active:not(:disabled) { transform: translateY(0); }
+#root .spare-money-breakdown > div { animation: spare-money-enter 350ms ease-out both; }
+#root .spare-money-breakdown > div:nth-child(2) { animation-delay: 50ms; }
+#root .spare-money-breakdown > div:nth-child(3) { animation-delay: 100ms; }
+#root .spare-money-breakdown > div:nth-child(4) { animation-delay: 150ms; }
+#root .spare-money-breakdown > div:nth-child(5) { animation-delay: 200ms; }
+@keyframes spare-money-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes spare-money-reveal { from { opacity: 0; transform: translateY(4px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes spare-money-sparkle { 0%, 100% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(12deg) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+  #root .spare-money-card, #root .spare-money-sparkle svg, #root .spare-money-result, #root .spare-money-breakdown > div { animation: none; }
+  #root .spare-money-form input, #root .spare-money-form .btn-control { transition: none; }
+  #root .spare-money-form .btn-control:hover:not(:disabled) { transform: none; }
+}
