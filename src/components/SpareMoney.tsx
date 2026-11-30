@@ -68,7 +68,6 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
   const result = saved && payday && !pending && !unavailable ? calculateSpareMoney({
     balance: saved.balance, incomes, expenses, today, payday, bankHolidays, remainingAllowances,
   }) : null;
-  const dirty = saved !== null && draft.trim() !== '' && Number(draft) !== saved.balance;
 
   return <section className="spare-money-card" aria-labelledby="spare-money-title">
     <button type="button" className="spare-money-heading spare-money-toggle"
@@ -99,7 +98,6 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
     {saveError && <p role="alert">{saveError}</p>}
     {unavailable && <p role="alert">{unavailable} <button className="btn-control" type="button" onClick={() => loadError ? setRevision(value => value + 1) : window.location.reload()}>Retry</button></p>}
     {!pending && !saved && !loadError && <p>Ready when you are — enter your balance above to get started.</p>}
-    {saved && <p className="spare-money-hint">Balance saved in this browser {new Date(saved.updated_at).toLocaleString('en-GB')}. Update it for a fresh calculation.{dirty ? ' Calculate again to update your result.' : ''}</p>}
     <div id="spare-money-breakdown" className="spare-money-content" hidden={!expanded}>
         <p>{payday ? `Before ${payday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set a primary monthly income to calculate spare money.'}</p>
     {result && <div className="spare-money-breakdown">
