@@ -13,6 +13,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
   bankHolidays: ReadonlySet<string>; remainingAllowances: number[];
   loading: boolean; error: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const [saved, setSaved] = useState<Balance | null>(null);
   const [draft, setDraft] = useState('');
   const [balanceLoading, setBalanceLoading] = useState(true);
@@ -70,21 +71,21 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
   const dirty = saved !== null && draft.trim() !== '' && Number(draft) !== saved.balance;
 
   return <section className="spare-money-card" aria-labelledby="spare-money-title">
-    <details className="spare-money-disclosure">
-    <summary className="spare-money-heading" aria-label="Spare money until payday">
+    <button type="button" className="spare-money-heading spare-money-toggle"
+      aria-label="Spare money until payday" aria-expanded={expanded} aria-controls="spare-money-breakdown"
+      onClick={() => setExpanded(previous => !previous)}>
       <div>
-        <h2 id="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Sparkles size={22} /></span>Spare money until payday</h2>
+        <span id="spare-money-title" className="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Sparkles size={22} /></span>Spare money until payday</span>
       </div>
       <span className="spare-money-summary-actions">
       <output key={`${saved?.updated_at ?? "empty"}/${result?.spare ?? "pending"}`} className={`spare-money-result${result && result.spare < 0 ? ' is-negative' : ''}`} aria-live="polite">
         {pending ? 'Loading…' : unavailable ? 'Unavailable' : result ? money(result.spare) : '—'}
       </output>
-      <ChevronDown className="spare-money-chevron" size={20} aria-hidden="true" />
+      <ChevronDown className={`spare-money-chevron${expanded ? ' is-expanded' : ''}`} size={20} aria-hidden="true" />
       </span>
-    </summary>
-    <div className="spare-money-content">
+    </button>
         <p className="spare-money-intro">Enter your NatWest Joint account balance to work out how much spare money you have until your next payday.</p>
-        <p>{payday ? `Before ${payday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set a primary monthly income to calculate spare money.'}</p>
+
 
     <form className="spare-money-form" onSubmit={event => { event.preventDefault(); void save(); }}>
       <label htmlFor="natwest-joint-balance">Current NatWest Joint account balance (£)
@@ -99,6 +100,8 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
     {unavailable && <p role="alert">{unavailable} <button className="btn-control" type="button" onClick={() => loadError ? setRevision(value => value + 1) : window.location.reload()}>Retry</button></p>}
     {!pending && !saved && !loadError && <p>Ready when you are — enter your balance above to get started.</p>}
     {saved && <p className="spare-money-hint">Balance saved in this browser {new Date(saved.updated_at).toLocaleString('en-GB')}. Update it for a fresh calculation.{dirty ? ' Calculate again to update your result.' : ''}</p>}
+    <div id="spare-money-breakdown" className="spare-money-content" hidden={!expanded}>
+        <p>{payday ? `Before ${payday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set a primary monthly income to calculate spare money.'}</p>
     {result && <div className="spare-money-breakdown">
       <div><span>Joint account balance</span><b>{money(saved!.balance)}</b></div>
       <div><span>Overdraft</span><b>+ {money(JOINT_OVERDRAFT)}</b></div>
@@ -108,6 +111,5 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
     </div>}
     <p className="spare-money-hint">Includes outstanding expenses across all accounts. The next primary payday starts a new period and is excluded.</p>
     </div>
-    </details>
   </section>;
 }

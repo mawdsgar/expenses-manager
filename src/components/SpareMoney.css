@@ -1,6 +1,6 @@
 #root .spare-money-card { margin: 0 0 24px; padding: 24px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); color: var(--ink); }
 #root .spare-money-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-#root .spare-money-heading h2 { margin: 0; font-size: 20px; }
+#root .spare-money-title { margin: 0; font-size: 20px; }
 #root .spare-money-heading p { margin: 6px 0 0; color: var(--text-secondary); font-size: 13px; }
 #root .spare-money-result { font-size: 30px; font-weight: 800; color: var(--green-dark); white-space: nowrap; }
 #root .spare-money-result.is-negative { color: var(--danger, #ef5b55); }
@@ -20,7 +20,7 @@
 }
 
 #root .spare-money-card { animation: spare-money-enter 450ms ease-out both; }
-#root .spare-money-heading h2 { display: flex; align-items: center; gap: 10px; }
+#root .spare-money-title { display: flex; align-items: center; gap: 10px; }
 #root .spare-money-sparkle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--green-dark) 12%, transparent); color: var(--green-dark); }
 #root .spare-money-sparkle svg { animation: spare-money-sparkle 1800ms ease-in-out 2; }
 #root .spare-money-heading .spare-money-intro { max-width: 620px; font-size: 15px; line-height: 1.6; margin-top: 10px; }
@@ -44,15 +44,17 @@
   #root .spare-money-form .btn-control:hover:not(:disabled) { transform: none; }
 }
 
-#root summary.spare-money-heading { cursor: pointer; list-style: none; }
-#root summary.spare-money-heading::-webkit-details-marker { display: none; }
-#root summary.spare-money-heading:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 6px; border-radius: 8px; }
+#root .spare-money-toggle { cursor: pointer; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
+#root .spare-money-toggle:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 6px; border-radius: 8px; }
 #root .spare-money-summary-actions { display: flex; align-items: center; gap: 16px; }
 #root .spare-money-chevron { flex-shrink: 0; transition: transform 180ms ease; }
-#root .spare-money-disclosure[open] .spare-money-chevron { transform: rotate(180deg); }
-#root .spare-money-disclosure[open] .spare-money-content { animation: spare-money-enter 250ms ease-out both; }
+#root .spare-money-chevron.is-expanded { transform: rotate(180deg); }
+#root .spare-money-content:not([hidden]) { animation: spare-money-enter 250ms ease-out both; }
 #root .spare-money-content > p { color: var(--text-secondary); line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) {
   #root .spare-money-chevron { transition: none; }
-  #root .spare-money-disclosure[open] .spare-money-content { animation: none; }
+  #root .spare-money-content:not([hidden]) { animation: none; }
 }
+
+#root .spare-money-title { font-weight: 700; }
+#root .spare-money-intro { color: var(--text-secondary); font-size: 15px; line-height: 1.6; margin: 16px 0 0; }
