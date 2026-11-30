@@ -38,6 +38,18 @@ import {
 } from 'lucide-react';
 import './App.css';
 
+const nextIncomeDueDate = (income: Income) => {
+  const scheduled = new Date(`${income.dueDate}T00:00:00`);
+  if (income.frequency === 'Weekly') {
+    scheduled.setDate(scheduled.getDate() + 7);
+    return toDateKey(scheduled);
+  }
+  if (income.frequency === 'Monthly' || income.frequency === 'Yearly') {
+    return toDateKey(addMonthsClamped(scheduled, income.frequency === 'Yearly' ? 12 : 1));
+  }
+  return null;
+};
+
 function App() {
   const [activeNavigation, setActiveNavigation] = useState('Overview');
   const [activeWorkspace, setActiveWorkspace] = useState<'overview' | 'renovation'>('overview');
@@ -68,6 +80,10 @@ function App() {
     return saved ? JSON.parse(saved) : ['Natwest', 'Monzo'];
   });
 
+  const [payingIncomeId, setPayingIncomeId] = useState<string | null>(null);
+  const incomePaymentLock = useRef(false);
+  const [incomePaymentErrors, setIncomePaymentErrors] = useState<Record<string, string>>({});
+  const [incomeCheckDate, setIncomeCheckDate] = useState(() => toDateKey(new Date()));
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [showIncomeModal, setShowIncomeModal] = useState(false);
   const [editingSavingsTotal, setEditingSavingsTotal] = useState(false);
@@ -443,57 +459,72 @@ function App() {
     } finally { setSavingAllowanceAmount(null); }
   };
 
-  // Auto-update income due dates when they're reached
+  const markIncomePaid = async (income: Income) => {
+    if (income.isSalary || incomePaymentLock.current) return;
+    const dueDate = nextIncomeDueDate(income);
+    if (!dueDate) return;
+    incomePaymentLock.current = true;
+    setPayingIncomeId(income.id);
+    setIncomePaymentErrors(previous => ({ ...previous, [income.id]: '' }));
+    try {
+      if (supabaseEnabled) {
+        const { error } = await supabase.from('incomes')
+          .update({ due_date: dueDate }).eq('id', income.id)
+          .eq('due_date', income.dueDate).select('id').single();
+        if (error) throw error;
+      }
+      setIncomes(previous => previous.map(item => item.id === income.id && item.dueDate === income.dueDate
+        ? { ...item, dueDate } : item));
+    } catch {
+      setIncomePaymentErrors(previous => ({ ...previous, [income.id]: 'Payment could not be saved. Please try again.' }));
+    } finally {
+      incomePaymentLock.current = false;
+      setPayingIncomeId(null);
+    }
+  };
+
+  // Recheck salaries across midnight while the app stays open.
+  useEffect(() => {
+    const timer = window.setInterval(() => setIncomeCheckDate(toDateKey(new Date())), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Salaries are assumed received on their adjusted payday, including missed dates.
   useEffect(() => {
     if (!bankHolidaysLoaded) return;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
+    const today = new Date(`${incomeCheckDate}T00:00:00`);
     let cancelled = false;
     const advanceIncomes = async () => {
-      const updatedIncomes = await Promise.all(incomes.map(async income => {
-        const scheduledDueDate = new Date(`${income.dueDate}T00:00:00`);
-        const payDate = getAdjustedPayDate(income.dueDate, income.isSalary, bankHolidayDates);
-        scheduledDueDate.setHours(0, 0, 0, 0);
-
-        const recurringSalary = income.isSalary && income.frequency !== 'One-time';
-        const shouldAdvance = income.frequency === 'Monthly' || recurringSalary;
-        if (payDate.getTime() === today.getTime() && shouldAdvance) {
-          let newDueDate: Date;
-          if (income.frequency === 'Weekly') {
-            newDueDate = new Date(scheduledDueDate);
-            newDueDate.setDate(newDueDate.getDate() + 7);
-          } else {
-            newDueDate = addMonthsClamped(scheduledDueDate, income.frequency === 'Yearly' ? 12 : 1);
-          }
-        
-          const next = {
-            ...income,
-            dueDate: toDateKey(newDueDate)
-          };
-          // Also persist to Supabase if enabled
-          if (supabaseEnabled) {
-            await supabase
-              .from('incomes')
-              .update({ due_date: next.dueDate })
-              .eq('id', income.id)
-              .then(({ error }) => {
-                if (error) console.error('Failed to bump income due date in Supabase:', error.message);
-              });
-          }
-          return next;
+      const updates = await Promise.all(incomes.map(async income => {
+        if (!income.isSalary) return null;
+        let dueDate = income.dueDate;
+        while (getAdjustedPayDate(dueDate, true, bankHolidayDates) <= today) {
+          const nextDate = nextIncomeDueDate({ ...income, dueDate });
+          if (!nextDate) break;
+          dueDate = nextDate;
         }
-      
-        return income;
+        if (dueDate === income.dueDate) return null;
+        if (supabaseEnabled) {
+          const { error } = await supabase.from('incomes')
+            .update({ due_date: dueDate }).eq('id', income.id)
+            .eq('due_date', income.dueDate).select('id').single();
+          if (error) {
+            console.error('Failed to advance salary date:', error.message);
+            return null;
+          }
+        }
+        return { id: income.id, previousDate: income.dueDate, dueDate };
       }));
-
-      if (!cancelled && JSON.stringify(updatedIncomes) !== JSON.stringify(incomes)) {
-        setIncomes(updatedIncomes);
+      if (!cancelled && updates.some(Boolean)) {
+        setIncomes(previous => previous.map(income => {
+          const update = updates.find(item => item?.id === income.id && item.previousDate === income.dueDate);
+          return update ? { ...income, dueDate: update.dueDate } : income;
+        }));
       }
     };
     void advanceIncomes();
     return () => { cancelled = true; };
-  }, [incomes, bankHolidayDates, bankHolidaysLoaded, supabaseEnabled]);
+  }, [incomes, bankHolidayDates, bankHolidaysLoaded, supabaseEnabled, incomeCheckDate]);
 
   const addExpense = (expense: Omit<Expense, 'id'>) => {
     const insert = async () => {
@@ -1375,6 +1406,17 @@ function App() {
                           )}
                         </div>
                       </div>
+                      {!income.isSalary && nextIncomeDueDate(income) && (
+                        <button
+                          className="btn-control"
+                          onClick={() => void markIncomePaid(income)}
+                          disabled={payingIncomeId !== null}
+                          aria-label={`Mark ${income.from} as paid`}
+                        >
+                          {payingIncomeId === income.id ? 'Saving…' : 'Mark as paid'}
+                        </button>
+                      )}
+                      {incomePaymentErrors[income.id] && <p role="alert">{incomePaymentErrors[income.id]}</p>}
                     </div>
                   ))}
                   {incomes.length === 0 && (
