@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Sparkles } from 'lucide-react';
+import { ChevronDown, Calculator } from 'lucide-react';
 import type { Expense, Income } from '../types/expense';
 import { calculateSpareMoney, JOINT_OVERDRAFT } from '../utils/spareMoney';
 import './SpareMoney.css';
@@ -74,7 +74,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
       aria-label="Spare Money Calculator" aria-expanded={expanded} aria-controls="spare-money-breakdown"
       onClick={() => setExpanded(previous => !previous)}>
       <div>
-        <span id="spare-money-title" className="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Sparkles size={22} /></span>Spare Money Calculator</span>
+        <span id="spare-money-title" className="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Calculator size={22} /></span>Spare Money Calculator</span>
       </div>
       <span className="spare-money-summary-actions">
       <output key={`${saved?.updated_at ?? "empty"}/${result?.spare ?? "pending"}`} className={`spare-money-result${result && result.spare < 0 ? ' is-negative' : ''}`} aria-live="polite">
