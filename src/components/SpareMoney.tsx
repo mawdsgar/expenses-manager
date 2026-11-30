@@ -71,10 +71,10 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
 
   return <section className="spare-money-card" aria-labelledby="spare-money-title">
     <button type="button" className="spare-money-heading spare-money-toggle"
-      aria-label="Spare money until payday" aria-expanded={expanded} aria-controls="spare-money-breakdown"
+      aria-label="Spare Money Calculator" aria-expanded={expanded} aria-controls="spare-money-breakdown"
       onClick={() => setExpanded(previous => !previous)}>
       <div>
-        <span id="spare-money-title" className="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Sparkles size={22} /></span>Spare money until payday</span>
+        <span id="spare-money-title" className="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Sparkles size={22} /></span>Spare Money Calculator</span>
       </div>
       <span className="spare-money-summary-actions">
       <output key={`${saved?.updated_at ?? "empty"}/${result?.spare ?? "pending"}`} className={`spare-money-result${result && result.spare < 0 ? ' is-negative' : ''}`} aria-live="polite">
