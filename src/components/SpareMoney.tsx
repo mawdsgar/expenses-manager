@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calculator } from 'lucide-react';
+import { ChevronDown, Calculator, Delete } from 'lucide-react';
 import type { Expense, Income } from '../types/expense';
 import { calculateSpareMoney, JOINT_OVERDRAFT } from '../utils/spareMoney';
+import { applyBalanceKey } from '../utils/balanceKeypad';
 import './SpareMoney.css';
 
 type Balance = { balance: number; updated_at: string };
@@ -22,6 +23,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const inFlight = useRef(false);
+  const replaceOnDigit = useRef(true);
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -45,7 +47,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
     return () => { cancelled = true; };
   }, [revision]);
 
-  const valid = draft.trim() !== '' && Number.isFinite(Number(draft)) && Math.abs(Number(draft)) <= 9999999999.99;
+  const valid = /^-?\d+(?:\.\d{0,2})?$/.test(draft) && Number.isFinite(Number(draft)) && Math.abs(Number(draft)) <= 9999999999.99;
   const save = async () => {
     if (!valid || inFlight.current || balanceLoading || loadError) return;
     inFlight.current = true;
@@ -56,6 +58,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
       localStorage.setItem(storageKey, JSON.stringify(balance));
       setSaved(balance);
       setDraft(balance.balance.toFixed(2));
+      replaceOnDigit.current = true;
     } catch {
       setSaveError('Balance could not be saved. Please try again.');
     } finally {
@@ -86,13 +89,42 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
         <p className="spare-money-intro">Enter your NatWest Joint account balance to work out how much spare money you have until your next payday.</p>
 
 
-    <form className="spare-money-form" onSubmit={event => { event.preventDefault(); void save(); }}>
-      <label htmlFor="natwest-joint-balance">Current NatWest Joint account balance (£)
-        <input id="natwest-joint-balance" type="number" step="0.01" min="-9999999999.99" max="9999999999.99"
-          value={draft} onChange={event => setDraft(event.target.value)} required disabled={balanceLoading || busy || !!loadError}
-          aria-describedby="joint-balance-hint" placeholder="Enter current balance" />
-      </label>
-      <button className="btn-control" type="submit" disabled={!valid || balanceLoading || busy || !!loadError}>{busy ? 'Calculating…' : 'Calculate spare money'}</button>
+    <form className="spare-money-form calculator-form" onSubmit={event => { event.preventDefault(); void save(); }}>
+      <div className="balance-calculator">
+        <div className="balance-calculator-brand"><Calculator size={15} aria-hidden="true" /><span>NATWEST JOINT</span><span className="calculator-power-light" aria-hidden="true" /></div>
+        <label htmlFor="natwest-joint-balance" className="balance-calculator-screen">Current NatWest Joint account balance (£)
+          <span className="balance-calculator-display"><span aria-hidden="true">£</span>
+            <input id="natwest-joint-balance" type="text" inputMode="decimal" autoComplete="off"
+              value={draft} onChange={event => {
+                if (/^-?\d{0,10}(?:\.\d{0,2})?$/.test(event.target.value)) {
+                  setDraft(event.target.value); replaceOnDigit.current = false;
+                }
+              }} required disabled={balanceLoading || busy || !!loadError}
+              aria-describedby="joint-balance-hint" placeholder="0.00" />
+          </span>
+        </label>
+        <div className="balance-calculator-keys" role="group" aria-label="Balance calculator keypad">
+          {[
+            { key: 'clear', label: 'C', name: 'Clear balance' },
+            { key: 'sign', label: '+/−', name: 'Toggle positive or negative balance' },
+            { key: 'backspace', label: '⌫', name: 'Delete last digit' },
+            ...['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.'].map(key => ({ key, label: key, name: key === '.' ? 'Decimal point' : key })),
+          ].map(({ key, label, name }) => <button key={key} type="button"
+            className={`calculator-key${['clear', 'sign', 'backspace'].includes(key) ? ' calculator-key-function' : ''}`}
+            aria-label={name} disabled={balanceLoading || busy || !!loadError}
+            onClick={() => {
+              const replace = replaceOnDigit.current && /^[\d.]$/.test(key);
+              setDraft(previous => applyBalanceKey(replace ? '' : previous, key));
+              replaceOnDigit.current = false;
+              setSaveError('');
+            }}>{key === 'backspace' ? <Delete size={20} aria-hidden="true" /> : label}</button>)}
+          <button className="calculator-key calculator-key-equals" type="submit" aria-label="Calculate spare money"
+            disabled={!valid || balanceLoading || busy || !!loadError}>
+            <span aria-hidden="true">=</span><small>{busy ? 'Calculating…' : 'Calculate'}</small>
+          </button>
+        </div>
+        <p className="calculator-keyboard-hint">Tap the keys or type your balance. Press = to calculate.</p>
+      </div>
     </form>
     <p id="joint-balance-hint" className="spare-money-hint">Enter the balance before adding your overdraft, using a minus sign if overdrawn. The £200 overdraft is added automatically.</p>
     {saveError && <p role="alert">{saveError}</p>}

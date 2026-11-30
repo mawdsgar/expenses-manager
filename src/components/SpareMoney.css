@@ -58,3 +58,30 @@
 
 #root .spare-money-title { font-weight: 700; }
 #root .spare-money-intro { color: var(--text-secondary); font-size: 15px; line-height: 1.6; margin: 16px 0 0; }
+
+/* A small tactile calculator for entering the joint account balance. */
+#root .calculator-form { display: block; }
+#root .balance-calculator { width: 100%; max-width: 340px; box-sizing: border-box; padding: 18px; border: 1px solid #3d586b; border-radius: 22px; background: linear-gradient(150deg, #233b4c, #10202f); box-shadow: 0 8px 0 #0a1420, 0 16px 30px #0003; }
+#root .balance-calculator-brand { display: flex; align-items: center; gap: 7px; margin-bottom: 14px; color: #b5c7cf; font-size: 10px; font-weight: 800; letter-spacing: 1.8px; }
+#root .calculator-power-light { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: #63ddb3; box-shadow: 0 0 10px #63ddb370; }
+#root .spare-money-form .balance-calculator-screen { display: grid; gap: 9px; padding: 13px; border: 1px solid #417261; border-radius: 12px; background: #0d2925; color: #a4c5b6; font-size: 10px; line-height: 1.5; box-shadow: inset 0 2px 8px #0004; }
+#root .balance-calculator-display { display: flex; align-items: center; gap: 8px; color: #63ddb3; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 25px; }
+#root .balance-calculator-display input { width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 3px; background: transparent; color: #d7ffe9; font-family: inherit; font-size: clamp(20px, 4vw, 28px); text-align: right; font-variant-numeric: tabular-nums; }
+#root .balance-calculator-display input::placeholder { color: #86a797; }
+#root .balance-calculator-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+#root .calculator-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 48px; padding: 8px; border: 1px solid #536779; border-radius: 10px; background: linear-gradient(#354b5c, #293d4e); color: #f4f8fb; box-shadow: 0 4px 0 #091723; font: inherit; font-size: 21px; font-weight: 700; cursor: pointer; touch-action: manipulation; transition: transform 100ms ease, box-shadow 100ms ease, filter 100ms ease; }
+#root .calculator-key-function { background: linear-gradient(#456675, #304e5b); color: #c5f8e7; font-size: 17px; }
+#root .calculator-key-equals { background: linear-gradient(#29d5a3, #16aa7f); color: #082a21; border-color: #55e7be; font-size: 26px; }
+#root .calculator-key-equals small { font-size: 9px; line-height: 1.1; }
+#root .calculator-key:hover:not(:disabled) { filter: brightness(1.12); }
+#root .calculator-key:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #091723; }
+#root .calculator-key:focus-visible { outline: 2px solid #63ddb3; outline-offset: 3px; }
+#root .calculator-key:disabled { opacity: 0.45; cursor: default; }
+#root .calculator-keyboard-hint { margin: 14px 0 0; color: #a3b7c5; font-size: 10px; line-height: 1.5; text-align: center; }
+@media (max-width: 600px) {
+  #root .balance-calculator { max-width: 100%; padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .calculator-key { transition: none; }
+  #root .calculator-key:active:not(:disabled) { transform: none; }
+}
