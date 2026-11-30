@@ -4439,15 +4439,15 @@ button {
 
 /* Highlight the destination of the currently selected navigation link. */
 #root .app[data-active-navigation="Income"] .income-card > .card-header,
-#root .app[data-active-navigation="Expenditure"] .expense-section > .section-header {
+#root .app[data-active-navigation="Expenditure"] .expenses-card > .card-header {
   background: #173d36;
   box-shadow: inset 4px 0 0 #1bb88d;
 }
 
 #root .app[data-active-navigation="Income"] .income-card > .card-header .card-title,
 #root .app[data-active-navigation="Income"] .income-card > .card-header .card-icon,
-#root .app[data-active-navigation="Expenditure"] .expense-section > .section-header .section-title,
-#root .app[data-active-navigation="Expenditure"] .expense-section > .section-header .section-title svg,
+#root .app[data-active-navigation="Expenditure"] .expenses-card > .card-header .card-title,
+#root .app[data-active-navigation="Expenditure"] .expenses-card > .card-header .card-icon,
 #root .app[data-active-navigation="Overview"] .brand-title,
 #root .app[data-active-navigation="Renovation"] .renovation-topbar h1 {
   color: #63ddb3;

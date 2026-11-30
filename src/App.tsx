@@ -1214,7 +1214,7 @@ function App() {
           <button className={`sidebar-link ${activeNavigation === 'Expenditure' ? 'active' : ''}`} aria-current={activeNavigation === 'Expenditure' ? 'page' : undefined} aria-label="Expenditure" onClick={() => {
             setActiveNavigation('Expenditure');
             setActiveWorkspace('overview');
-            window.setTimeout(() => document.querySelector('.expense-section')?.scrollIntoView({ behavior: 'smooth' }), 0);
+            window.setTimeout(() => expensesCardRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
           }}>
             <ReceiptText size={19} />
             <span>Expenditure</span>
