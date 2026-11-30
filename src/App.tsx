@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useRef, type RefObject } from 'react';
+import { useState, useEffect, useRef, type RefObject } from 'react';
 import type { Expense, Income, SavingsAccount } from './types/expense';
 import { getExpensePaidAmount, getExpenseRemainingAmount, normaliseExpense } from './types/expense';
 import { supabase } from './lib/supabase';
@@ -76,7 +76,6 @@ function App() {
   const [savingsError, setSavingsError] = useState('');
   const [showNewCycleConfirm, setShowNewCycleConfirm] = useState(false);
   const [allowancePaymentsRevision, setAllowancePaymentsRevision] = useState(0);
-  const [expensePeriodView, setExpensePeriodView] = useState<'current' | 'all'>('current');
   const [showDeleteExpenseConfirm, setShowDeleteExpenseConfirm] = useState(false);
   const [expenseIdPendingDelete, setExpenseIdPendingDelete] = useState<string | null>(null);
   const [editingIncome, setEditingIncome] = useState<Income | undefined>(undefined);
@@ -746,7 +745,7 @@ function App() {
   const exportToExcel = async () => {
     const XLSX = await import('xlsx');
     // Prepare data for Excel export
-    const exportData = expenses.map(expense => ({
+    const exportData = sortedExpenses.map(expense => ({
       Payee: expense.payee,
       'Total Amount': expense.amount,
       'Paid Amount': getExpensePaidAmount(expense),
@@ -965,19 +964,16 @@ function App() {
     end.setHours(0, 0, 0, 0);
     return { start, end };
   })();
-  const displayedPayPeriod = expensePeriodView === 'all' ? null : payPeriod;
-  const expensesInPayPeriod = displayedPayPeriod
-    ? expenses.filter(expense => {
-        const due = new Date(`${expense.dueDate}T00:00:00`);
-        return due >= displayedPayPeriod.start && due < displayedPayPeriod.end;
-      })
-    : expenses;
-  const totalExpenses = expensesInPayPeriod.reduce((sum, expense) => sum + expense.amount, 0);
-  const totalExpenditure = totalExpenses + totalAllowances;
-  const remainingIncome = totalIncome - totalExpenditure;
   const primaryPayDate = payPeriod?.end ?? (primaryIncome
     ? getAdjustedPayDate(primaryIncome.dueDate, primaryIncome.isSalary, bankHolidayDates)
     : null);
+  // Keep overdue bills visible; payday itself belongs to the next cycle.
+  const expensesDueBeforePayday = primaryPayDate
+    ? expenses.filter(expense => new Date(`${expense.dueDate}T00:00:00`) < primaryPayDate)
+    : expenses;
+  const totalExpenses = expensesDueBeforePayday.reduce((sum, expense) => sum + expense.amount, 0);
+  const totalExpenditure = totalExpenses + totalAllowances;
+  const remainingIncome = totalIncome - totalExpenditure;
   const daysUntilPayday = primaryPayDate
     ? Math.ceil((primaryPayDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
     : null;
@@ -1008,13 +1004,13 @@ function App() {
   const cashflowLoading = !allowancesLoaded || allowancePayments.loading;
 
   // Calculate expenses breakdown by account
-  const expensesByAccount = expensesInPayPeriod.reduce((acc, expense) => {
+  const expensesByAccount = expensesDueBeforePayday.reduce((acc, expense) => {
     acc[expense.account] = (acc[expense.account] || 0) + expense.amount;
     return acc;
   }, {} as Record<string, number>);
 
   // Calculate expenses breakdown by category
-  const expensesByCategory = expensesInPayPeriod.reduce((acc, expense) => {
+  const expensesByCategory = expensesDueBeforePayday.reduce((acc, expense) => {
     acc[expense.category] = (acc[expense.category] || 0) + expense.amount;
     return acc;
   }, {} as Record<string, number>);
@@ -1081,7 +1077,7 @@ function App() {
     .sort((a, b) => a.localeCompare(b));
 
   // Apply account, category, payment status and date filters before sorting
-  const filteredExpenses = expenses.filter((e) => {
+  const filteredExpenses = expensesDueBeforePayday.filter((e) => {
     if (accountFilter && e.account !== accountFilter) return false;
     if (categoryFilter && e.category !== categoryFilter) return false;
     const paymentStatus = e.paid ? 'Paid' : getExpensePaidAmount(e) > 0 ? 'Partially Paid' : 'Unpaid';
@@ -1103,28 +1099,10 @@ function App() {
     return true;
   });
 
-  const periodFilteredExpenses = displayedPayPeriod
-    ? filteredExpenses.filter(expense => {
-        const due = new Date(`${expense.dueDate}T00:00:00`);
-        return due >= displayedPayPeriod.start && due < displayedPayPeriod.end;
-      })
-    : filteredExpenses;
-  const sortedExpenses = [...periodFilteredExpenses].sort((a, b) => {
+  const sortedExpenses = [...filteredExpenses].sort((a, b) => {
     const cmp = compareValues(a, b, sortField);
     return sortDir === 'asc' ? cmp : -cmp;
   });
-  const paydayDividerForExpense = (index: number) => {
-    if (expensePeriodView !== 'all' || !primaryPayDate || sortField !== 'dueDate' || sortDir !== 'asc') return null;
-    const previousDate = index === 0 ? null : new Date(`${sortedExpenses[index - 1].dueDate}T00:00:00`);
-    const currentDate = new Date(`${sortedExpenses[index].dueDate}T00:00:00`);
-    let payday = new Date(primaryPayDate);
-    payday.setHours(0, 0, 0, 0);
-    while (previousDate && payday <= previousDate) {
-      payday = getAdjustedPayDate(toDateKey(addMonthsClamped(payday, 1)), primaryIncome?.isSalary ?? false, bankHolidayDates);
-      payday.setHours(0, 0, 0, 0);
-    }
-    return payday <= currentDate ? payday : null;
-  };
 
   const incomeCardRef = useRef<HTMLDivElement>(null);
   const expensesCardRef = useRef<HTMLDivElement>(null);
@@ -1271,7 +1249,7 @@ function App() {
                 <div><span>{allowancesLastSaved.allowanceName1}</span><b>{formatCurrency(remainingPersonal1)}</b></div>
                 <div><span>{allowancesLastSaved.allowanceName2}</span><b>{formatCurrency(remainingPersonal2)}</b></div>
                 <div><span>Household transfers still to send</span><b>{formatCurrency(remainingHousehold)}</b></div>
-                <small>Current pay month{!payPeriod ? ' · set a primary monthly income to include allowances' : ''}</small>
+                <small>Until next payday{!payPeriod ? ' · set a primary monthly income to include allowances' : ''}</small>
               </details>}
               <small>{daysUntilPayday !== null
                 ? <b className="payday-countdown">Payday in {daysUntilPayday} day{daysUntilPayday !== 1 ? 's' : ''}</b>
@@ -1484,7 +1462,7 @@ function App() {
                   {allowancesExpanded && (
                     <div className="expense-section-content">
                       <div className="allowance-pay-month">
-                        <strong>Current pay month</strong>
+                        <strong>Allowance period</strong>
                         {weeklyAllowanceSchedule.length > 0 && <span>{formatPayDate(weeklyAllowanceSchedule[0].start)} – {formatPayDate(weeklyAllowanceSchedule[weeklyAllowanceSchedule.length - 1].end)}</span>}
                       </div>
                       <section className="allowance-group personal-allowances-group">
@@ -1689,14 +1667,14 @@ function App() {
           </div>
         </div>
 
-        {/* All Expenses Table */}
+        {/* Expenses due before payday */}
         <div ref={expenseListRef} className={`expense-section${expensesCollapsed ? ' collapsed' : ''}`}>
           <div
             className="section-header clickable"
             role="button"
             tabIndex={0}
             aria-expanded={!expensesCollapsed}
-            aria-controls="all-expenses-content"
+            aria-controls="expenses-content"
             onClick={toggleExpensesCollapsed}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -1707,7 +1685,7 @@ function App() {
           >
             <h2 className="section-title">
               <span><ReceiptText size={21} /></span>
-              Monthly expenses
+              Expenses due before payday
             </h2>
             <div className="section-actions">
               {!expensesCollapsed && (
@@ -1731,7 +1709,7 @@ function App() {
                 }}
                 title={expensesCollapsed ? 'Expand expenses' : 'Collapse expenses'}
                 aria-expanded={!expensesCollapsed}
-                aria-controls="all-expenses-content"
+                aria-controls="expenses-content"
               >
                 {expensesCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
               </button>
@@ -1739,7 +1717,7 @@ function App() {
           </div>
 
           {!expensesCollapsed && (
-            <div id="all-expenses-content">
+            <div id="expenses-content">
               {categoryFilter && (
                 <div className="category-filter-summary" role="status">
                   <span>Category: <b>{categoryFilter}</b></span>
@@ -1747,10 +1725,6 @@ function App() {
                 </div>
               )}
               <div className="table-controls">
-                <div className="expense-period-controls" role="group" aria-label="Expense pay month view">
-                  <button className="btn-control" onClick={() => { setExpensePeriodView('current'); setFromDate(''); setToDate(''); }} aria-pressed={expensePeriodView === 'current'}>Current pay month</button>
-                  <button className="btn-control" onClick={() => { setExpensePeriodView('all'); setFromDate(''); setToDate(''); }} aria-pressed={expensePeriodView === 'all'}>All expenses</button>
-                </div>
                 <button className="btn-control" onClick={exportToExcel}><Download size={15} /> Export</button>
                 <button className="btn-control" onClick={newCycle}><RotateCcw size={15} /> New cycle</button>
                 <button className="btn-control" onClick={markAllUnpaid}>Mark all unpaid</button>
@@ -1865,14 +1839,8 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedExpenses.map((expense, index) => (
-                      <Fragment key={expense.id}>
-                      {paydayDividerForExpense(index) && (
-                          <tr className="payday-divider-row">
-                            <td colSpan={8}><span>Payday · {formatDate(toDateKey(paydayDividerForExpense(index)!))} · start of new pay month</span></td>
-                          </tr>
-                        )}
-                      <tr
+                    {sortedExpenses.map((expense) => (
+                      <tr key={expense.id}
                         className={expense.paid ? 'expense-row-paid' : getExpensePaidAmount(expense) > 0 ? 'expense-row-part-paid' : 'expense-row-unpaid'}
                       >
                         <td data-label="Paid">
@@ -1953,14 +1921,13 @@ function App() {
                           </button>
                         </td>
                       </tr>
-                      </Fragment>
                     ))}
                   </tbody>
                 </table>
               )}
               <div className="displayed-expenses-total" aria-live="polite">
                 <span className="displayed-expenses-total-badge">
-                {paymentFilters.includes('Paid') ? 'Total (excl. allowances)' : 'Left to pay (excl. allowances)'}: {formatCurrency(periodFilteredExpenses.reduce((total, expense) => total + (paymentFilters.includes('Paid') ? expense.amount : getExpenseRemainingAmount(expense)), 0))}
+                {paymentFilters.includes('Paid') ? 'Total (excl. allowances)' : 'Left to pay (excl. allowances)'}: {formatCurrency(filteredExpenses.reduce((total, expense) => total + (paymentFilters.includes('Paid') ? expense.amount : getExpenseRemainingAmount(expense)), 0))}
                 </span>
               </div>
             </div>
