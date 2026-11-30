@@ -1171,7 +1171,7 @@ function App() {
   };
 
   return (
-    <div className={`app ${sidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
+    <div className={`app ${sidebarCollapsed ? 'sidebar-is-collapsed' : ''}`} data-active-navigation={activeNavigation}>
       <aside className="app-sidebar">
         <div className="sidebar-brand">
           <span className="brand-mark"><Home size={22} /></span>

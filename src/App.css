@@ -4436,3 +4436,19 @@ button {
 #root .savings-total-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
 #root .savings-total-editor { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #root .savings-total-editor input { width: 100%; min-width: 0; padding: 8px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 18px; }
+
+/* Highlight the destination of the currently selected navigation link. */
+#root .app[data-active-navigation="Income"] .income-card > .card-header,
+#root .app[data-active-navigation="Expenditure"] .expense-section > .section-header {
+  background: #173d36;
+  box-shadow: inset 4px 0 0 #1bb88d;
+}
+
+#root .app[data-active-navigation="Income"] .income-card > .card-header .card-title,
+#root .app[data-active-navigation="Income"] .income-card > .card-header .card-icon,
+#root .app[data-active-navigation="Expenditure"] .expense-section > .section-header .section-title,
+#root .app[data-active-navigation="Expenditure"] .expense-section > .section-header .section-title svg,
+#root .app[data-active-navigation="Overview"] .brand-title,
+#root .app[data-active-navigation="Renovation"] .renovation-topbar h1 {
+  color: #63ddb3;
+}
