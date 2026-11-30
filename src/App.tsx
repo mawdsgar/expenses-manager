@@ -8,7 +8,6 @@ import { HouseholdTransfers } from './components/HouseholdTransfers';
 import { PersonalAllowance } from './components/PersonalAllowance';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { AddIncomeModal } from './components/AddIncomeModal';
-import { AddSavingsModal } from './components/AddSavingsModal';
 import { RenovationPlanner } from './features/renovation/RenovationPlanner';
 import { addMonthsClamped, formatPayDate, getAdjustedPayDate, loadEnglandWalesBankHolidays, toDateKey } from './utils/payday';
 import { advanceExpenseDueDate } from './utils/expenseSchedule';
@@ -71,13 +70,15 @@ function App() {
 
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [showIncomeModal, setShowIncomeModal] = useState(false);
-  const [showSavingsModal, setShowSavingsModal] = useState(false);
+  const [editingSavingsTotal, setEditingSavingsTotal] = useState(false);
+  const [savingsDraft, setSavingsDraft] = useState('');
+  const [savingSavings, setSavingSavings] = useState(false);
+  const [savingsError, setSavingsError] = useState('');
   const [showNewCycleConfirm, setShowNewCycleConfirm] = useState(false);
   const [allowancePaymentsRevision, setAllowancePaymentsRevision] = useState(0);
   const [expensePeriodView, setExpensePeriodView] = useState<'current' | 'all'>('current');
   const [showDeleteExpenseConfirm, setShowDeleteExpenseConfirm] = useState(false);
   const [expenseIdPendingDelete, setExpenseIdPendingDelete] = useState<string | null>(null);
-  const [editingSavings, setEditingSavings] = useState<SavingsAccount | undefined>(undefined);
   const [editingIncome, setEditingIncome] = useState<Income | undefined>(undefined);
   const [editingExpense, setEditingExpense] = useState<Expense | undefined>(undefined);
   // Table sorting state
@@ -684,85 +685,42 @@ function App() {
     setEditingIncome(undefined);
   };
 
-  const addSavingsAccount = (account: Omit<SavingsAccount, 'id'>) => {
-    const insert = async () => {
-      if (supabaseEnabled) {
-        const { data, error } = await supabase
-          .from('savings')
-          .insert({
-            name: account.name,
-            balance: account.balance,
-            account_type: account.accountType,
-            interest_rate: account.interestRate,
-            is_variable_rate: account.isVariableRate,
-          })
-          .select()
-          .single();
-        if (error) {
-          console.error('Failed to add savings account to Supabase:', error.message);
-          return;
-        }
-        const newAccount: SavingsAccount = {
-          id: data.id,
-          name: data.name,
-          balance: Number(data.balance),
-          accountType: data.account_type,
-          interestRate: data.interest_rate === null ? null : Number(data.interest_rate),
-          isVariableRate: Boolean(data.is_variable_rate),
-        };
-        setSavings([...savings, newAccount]);
-      } else {
-        const newAccount: SavingsAccount = {
-          ...account,
-          id: crypto.randomUUID(),
-        };
-        setSavings([...savings, newAccount]);
-      }
-    };
-    insert();
-  };
-
-  const editSavingsAccount = (account: SavingsAccount) => {
-    const updateLocal = () => setSavings(savings.map((s) => s.id === account.id ? account : s));
-    const updateRemote = async () => {
-      if (!supabaseEnabled) return updateLocal();
-      const { error } = await supabase
-        .from('savings')
-        .update({
-          name: account.name,
-          balance: account.balance,
-          account_type: account.accountType,
-          interest_rate: account.interestRate,
-          is_variable_rate: account.isVariableRate,
-        })
-        .eq('id', account.id);
-      if (error) console.error('Failed to update savings account in Supabase:', error.message);
-      updateLocal();
-    };
-    updateRemote();
-  };
-
-  const deleteSavingsAccount = (id: string) => {
-    if (confirm('Are you sure you want to delete this savings account?')) {
-      const perform = async () => {
-        if (supabaseEnabled) {
-          const { error } = await supabase.from('savings').delete().eq('id', id);
-          if (error) console.error('Failed to delete savings account in Supabase:', error.message);
-        }
-        setSavings(savings.filter((s) => s.id !== id));
-      };
-      perform();
+  const saveSavingsTotal = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const amount = Number(savingsDraft);
+    if (!savingsDraft.trim() || !Number.isFinite(amount) || amount < 0) {
+      setSavingsError('Enter a valid balance of zero or more.');
+      return;
     }
-  };
-
-  const openEditSavings = (account: SavingsAccount) => {
-    setEditingSavings(account);
-    setShowSavingsModal(true);
-  };
-
-  const closeSavingsModal = () => {
-    setShowSavingsModal(false);
-    setEditingSavings(undefined);
+    setSavingSavings(true);
+    setSavingsError('');
+    const cents = Math.round(amount * 100);
+    const existingTotal = savings.reduce((sum, account) => sum + account.balance, 0);
+    let allocated = 0;
+    let cumulativeBalance = 0;
+    const updated = savings.length ? savings.map((account, index) => {
+      cumulativeBalance += account.balance;
+      const target = index === savings.length - 1 ? cents : Math.round(cents *
+        (existingTotal > 0 ? cumulativeBalance / existingTotal : (index + 1) / savings.length));
+      const balance = target - allocated;
+      allocated += balance;
+      return { ...account, balance: balance / 100 };
+    }) : [{ id: crypto.randomUUID(), name: 'Savings', balance: cents / 100,
+      accountType: 'Easy Access', interestRate: null, isVariableRate: false }];
+    try {
+      if (supabaseEnabled) {
+        const { error } = await supabase.from('savings').upsert(updated.map(account => ({
+          id: account.id, name: account.name, balance: account.balance,
+          account_type: account.accountType, interest_rate: account.interestRate,
+          is_variable_rate: account.isVariableRate,
+        })));
+        if (error) throw error;
+      }
+      setSavings(updated);
+      setEditingSavingsTotal(false);
+    } catch {
+      setSavingsError('Could not save the balance. Please try again.');
+    } finally { setSavingSavings(false); }
   };
 
   const togglePaid = async (id: string) => {
@@ -1171,7 +1129,6 @@ function App() {
   const incomeCardRef = useRef<HTMLDivElement>(null);
   const expensesCardRef = useRef<HTMLDivElement>(null);
   const categoryCardRef = useRef<HTMLDivElement>(null);
-  const savingsCardRef = useRef<HTMLDivElement>(null);
 
   const handleSort = (field: typeof sortField) => {
     if (sortField === field) {
@@ -1239,14 +1196,6 @@ function App() {
           }}>
             <ReceiptText size={19} />
             <span>Expenditure</span>
-          </button>
-          <button className={`sidebar-link ${activeNavigation === 'Savings' ? 'active' : ''}`} aria-current={activeNavigation === 'Savings' ? 'page' : undefined} aria-label="Savings" onClick={() => {
-            setActiveNavigation('Savings');
-            setActiveWorkspace('overview');
-            window.setTimeout(() => savingsCardRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
-          }}>
-            <PiggyBank size={19} />
-            <span>Savings</span>
           </button>
           <button
             className={`sidebar-link ${activeNavigation === 'Renovation' ? 'active' : ''}`}
@@ -1333,8 +1282,20 @@ function App() {
             <div className="metric-icon"><PiggyBank size={19} /></div>
             <div>
               <span>Savings</span>
-              <strong>{formatCurrency(totalSavings)}</strong>
-              <small>{savings.length} account{savings.length === 1 ? '' : 's'}</small>
+              {editingSavingsTotal ? (
+                <form className="savings-total-editor" onSubmit={saveSavingsTotal}>
+                  <input aria-label="Savings balance" type="number" min="0" step="0.01"
+                    value={savingsDraft} onChange={event => setSavingsDraft(event.target.value)}
+                    autoFocus disabled={savingSavings} required />
+                  <button className="btn-control" type="submit" disabled={savingSavings}>{savingSavings ? 'Saving…' : 'Save'}</button>
+                  <button className="btn-control" type="button" disabled={savingSavings} onClick={() => setEditingSavingsTotal(false)}>Cancel</button>
+                  {savingsError && <small role="alert">{savingsError}</small>}
+                </form>
+              ) : (
+                <button className="savings-total-button" aria-label="Edit savings balance" onClick={() => {
+                  setSavingsDraft(totalSavings.toFixed(2)); setSavingsError(''); setEditingSavingsTotal(true);
+                }}><strong>{formatCurrency(totalSavings)}</strong><small>Click to edit</small></button>
+              )}
             </div>
           </div>
         </section>
@@ -1725,120 +1686,6 @@ function App() {
             )}
             </div>
 
-            {/* Savings Card */}
-            <div
-            ref={savingsCardRef}
-            className={`dashboard-card savings-card${dashboardCollapsed ? ' collapsed' : ''}`}
-            >
-            <div
-              className="card-header clickable"
-              role="button"
-              tabIndex={0}
-              aria-expanded={!dashboardCollapsed}
-              onClick={() => toggleDashboardCollapsed(savingsCardRef)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  toggleDashboardCollapsed(savingsCardRef);
-                }
-              }}
-            >
-              <span className="card-title">
-                <span className="card-icon"><PiggyBank size={18} /></span>
-                Savings
-              </span>
-              <div className="card-header-right">
-                {dashboardCollapsed ? (
-                  <span className="card-summary-value">{formatCurrency(totalSavings)}</span>
-                ) : (
-                  <button
-                    className="btn-add"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowSavingsModal(true);
-                    }}
-                    aria-label="Add savings account"
-                  >
-                    <Plus size={18} />
-                    <span className="btn-add-label">Add savings</span>
-                  </button>
-                )}
-                <button
-                  className="btn-icon btn-collapse"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleDashboardCollapsed(savingsCardRef);
-                  }}
-                  title={dashboardCollapsed ? 'Expand dashboard' : 'Collapse dashboard'}
-                  aria-expanded={!dashboardCollapsed}
-                >
-                  {dashboardCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-                </button>
-              </div>
-            </div>
-
-            {!dashboardCollapsed && (
-              <>
-                {/* Individual Savings Accounts */}
-                <div className="savings-accounts-list">
-                  {savings.map((account) => {
-                    const monthlyInterest = account.interestRate && !account.isVariableRate
-                      ? (account.balance * account.interestRate / 100) / 12
-                      : 0;
-
-                    return (
-                      <div key={account.id} className="savings-account-item">
-                        <div className="savings-account-header">
-                          <div className="savings-account-name">{account.name}</div>
-                          <div className="savings-account-actions">
-                            <button
-                              className="btn-icon"
-                              onClick={() => openEditSavings(account)}
-                              title="Edit account"
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
-                              className="btn-icon"
-                              onClick={() => deleteSavingsAccount(account.id)}
-                              title="Delete account"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </div>
-                        <div className="savings-account-type">{account.accountType}</div>
-                        <div className="savings-account-balance">{formatCurrency(account.balance)}</div>
-                        <div className="savings-account-interest">
-                          {account.isVariableRate ? (
-                            <>Variable return</>
-                          ) : (
-                            <>
-                              {account.interestRate}% • {formatCurrency(monthlyInterest)}/mo interest payable
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {savings.length === 0 && (
-                    <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem', padding: '1rem 0' }}>
-                      No savings accounts yet
-                    </div>
-                  )}
-                </div>
-
-                {/* Total Savings Footer */}
-                <div className="card-footer-summary savings-footer">
-                  <div className="summary-icon"><PiggyBank size={20} /></div>
-                  <div className="summary-footer-text">
-                    <div className="summary-label">Total Savings</div>
-                    <div className="summary-amount">{formatCurrency(totalSavings)}</div>
-                  </div>
-                </div>
-              </>
-            )}
-            </div>
           </div>
         </div>
 
@@ -2144,14 +1991,7 @@ function App() {
         onEdit={editIncome}
         existingIncomes={incomes}
       />}
-      {showSavingsModal && <AddSavingsModal
-        key={editingSavings?.id ?? "new"}
-        isOpen={showSavingsModal}
-        onClose={closeSavingsModal}
-        onAdd={addSavingsAccount}
-        editingSavings={editingSavings}
-        onEdit={editSavingsAccount}
-      />}
+
 
       {/* Undo notification */}
       {undoTimer > 0 && undoExpenses && (

@@ -4424,3 +4424,15 @@ button {
   #root .category-line-label { font-size: 11px; }
   #root .category-line-row { min-height: 40px; }
 }
+
+@media (min-width: 761px) {
+  #root .dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  #root .dashboard-column { display: contents; }
+  #root .dashboard-column .income-card { grid-column: 1; grid-row: 1; }
+  #root .dashboard-column .expenses-card { grid-column: 2; grid-row: 1; }
+  #root .dashboard-column .category-card { grid-column: 3; grid-row: 1; }
+}
+#root .savings-total-button { border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+#root .savings-total-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+#root .savings-total-editor { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#root .savings-total-editor input { width: 100%; min-width: 0; padding: 8px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 18px; }
