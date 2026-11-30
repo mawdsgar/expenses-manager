@@ -4360,3 +4360,67 @@ button {
 .expense-payment-details ul { padding-left: 16px; }
 .expense-payment-details li { margin: 8px 0; }
 .expense-payment-details p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+
+
+#root .category-line-chart {
+  --category-label-space: 210px;
+  display: grid;
+  gap: 5px;
+  width: 100%;
+}
+
+#root .category-line-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+#root .category-line-row:hover { background: var(--surface-soft); }
+#root .category-line-row:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+
+#root .category-spending-line {
+  flex-shrink: 0;
+  min-width: 2px;
+  height: 5px;
+  border-radius: 3px;
+}
+
+#root .category-line-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+  max-width: calc(var(--category-label-space) - 12px);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+#root .category-line-label strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+#root .category-line-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+#root .category-line-total strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 600px) {
+  #root .category-line-chart { --category-label-space: 165px; }
+  #root .category-line-label { font-size: 11px; }
+  #root .category-line-row { min-height: 40px; }
+}

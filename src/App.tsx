@@ -80,7 +80,6 @@ function App() {
   const [editingSavings, setEditingSavings] = useState<SavingsAccount | undefined>(undefined);
   const [editingIncome, setEditingIncome] = useState<Income | undefined>(undefined);
   const [editingExpense, setEditingExpense] = useState<Expense | undefined>(undefined);
-  const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
   // Table sorting state
   const [sortField, setSortField] = useState<'paid' | 'payee' | 'amount' | 'dueDate' | 'frequency' | 'account' | 'category'>('dueDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -1067,23 +1066,15 @@ function App() {
     .sort(([, a], [, b]) => b - a);
 
   const categoryColors = ['#149b73', '#ef5b55', '#2f80ed', '#f5b52a', '#8055d6', '#159ab1'];
-  let categorySegmentOffset = 0;
-  const categorySegments = sortedCategories.map(([category, amount], index) => {
-    const percentage = (amount / totalExpenses) * 100;
-    const segment = {
-      category,
-      amount,
-      percentage,
-      color: category === 'Household Subs' ? '#e87924' : categoryColors[index % categoryColors.length],
-      offset: categorySegmentOffset,
-      length: Math.max(percentage - 1.2, 0.6),
-    };
-    categorySegmentOffset += percentage;
-    return segment;
-  });
-  const categoryBadgeColors = new Map(categorySegments.map(({ category, color }) => [category, color]));
+  const largestCategoryAmount = sortedCategories[0]?.[1] ?? 0;
+  const categorySeries = sortedCategories.map(([category, amount], index) => ({
+    category,
+    amount,
+    share: largestCategoryAmount > 0 ? amount / largestCategoryAmount : 0,
+    color: category === 'Household Subs' ? '#e87924' : categoryColors[index % categoryColors.length],
+  }));
+  const categoryBadgeColors = new Map(categorySeries.map(({ category, color }) => [category, color]));
   categoryBadgeColors.set('Household Subs', '#e87924');
-  const hoveredCategoryDetails = categorySegments.find((segment) => segment.category === hoveredCategory);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-GB', {
@@ -1704,67 +1695,31 @@ function App() {
                     No expenses yet
                   </div>
                 ) : (
-                  <>
-                    <div className="category-chart-summary">
-                      <div
-                        className="category-donut"
-                        onMouseLeave={() => setHoveredCategory(null)}
-                        aria-label={`Total spending ${formatCurrency(totalExpenses)}`}
+                  <div className="category-line-chart" aria-label="Spending by category">
+                    {categorySeries.map(({ category, amount, share, color }) => (
+                      <button
+                        key={category}
+                        type="button"
+                        className="category-line-row"
+                        onClick={() => showCategoryExpenses(category)}
+                        aria-label={`${category}: ${formatCurrency(amount)}. Show expenses`}
                       >
-                        <svg
-                          className="category-donut-svg"
-                          viewBox="0 0 240 240"
-                          role="img"
-                          aria-label="Spending by category. Focus a segment for details."
-                        >
-                  {categorySegments.map((segment) => (
-                    <circle
-                      key={segment.category}
-                      className="category-donut-segment"
-                      cx="120"
-                      cy="120"
-                      r="86"
-                      fill="none"
-                      stroke={segment.color}
-                      strokeWidth="34"
-                      strokeDasharray={`${segment.length} ${100 - segment.length}`}
-                      strokeDashoffset={-segment.offset}
-                      pathLength="100"
-                      tabIndex={0}
-                      role="button"
-                      onClick={() => showCategoryExpenses(segment.category)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          showCategoryExpenses(segment.category);
-                        }
-                      }}
-                      aria-label={`${segment.category}: ${formatCurrency(segment.amount)}, ${segment.percentage.toFixed(1)}%`}
-                      onMouseEnter={() => setHoveredCategory(segment.category)}
-                      onFocus={() => setHoveredCategory(segment.category)}
-                      onBlur={() => setHoveredCategory(null)}
-                    >
-                      <title>{`${segment.category}: ${formatCurrency(segment.amount)} (${segment.percentage.toFixed(1)}%)`}</title>
-                    </circle>
-                  ))}
-                        </svg>
-                        <div className="category-donut-hole">
-                          {hoveredCategoryDetails ? (
-                            <>
-                              <strong>{formatCurrency(hoveredCategoryDetails.amount)}</strong>
-                              <span>{hoveredCategoryDetails.category}</span>
-                              <small>{hoveredCategoryDetails.percentage.toFixed(1)}% of total</small>
-                            </>
-                          ) : (
-                            <>
-                              <strong>{formatCurrency(totalExpenses)}</strong>
-                              <span>Total spent</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
+                        <span
+                          className="category-spending-line"
+                          style={{ width: `calc((100% - var(--category-label-space)) * ${share})`, backgroundColor: color }}
+                          aria-hidden="true"
+                        />
+                        <span className="category-line-label">
+                          <span>{category}</span>
+                          <strong>{formatCurrency(amount)}</strong>
+                        </span>
+                      </button>
+                    ))}
+                    <div className="category-line-total">
+                      <span>Total spent</span>
+                      <strong>{formatCurrency(totalExpenses)}</strong>
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
             )}
