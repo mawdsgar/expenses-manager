@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import type { Expense, Income } from '../types/expense';
 import { calculateSpareMoney, JOINT_OVERDRAFT } from '../utils/spareMoney';
 import './SpareMoney.css';
@@ -70,16 +70,22 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
   const dirty = saved !== null && draft.trim() !== '' && Number(draft) !== saved.balance;
 
   return <section className="spare-money-card" aria-labelledby="spare-money-title">
-    <div className="spare-money-heading">
+    <details className="spare-money-disclosure">
+    <summary className="spare-money-heading" aria-label="Spare money until payday">
       <div>
         <h2 id="spare-money-title"><span className="spare-money-sparkle" aria-hidden="true"><Sparkles size={22} /></span>Spare money until payday</h2>
-        <p className="spare-money-intro">Enter your NatWest Joint account balance to work out how much spare money you have until your next payday.</p>
-        <p>{payday ? `Before ${payday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set a primary monthly income to calculate spare money.'}</p>
       </div>
+      <span className="spare-money-summary-actions">
       <output key={`${saved?.updated_at ?? "empty"}/${result?.spare ?? "pending"}`} className={`spare-money-result${result && result.spare < 0 ? ' is-negative' : ''}`} aria-live="polite">
         {pending ? 'Loading…' : unavailable ? 'Unavailable' : result ? money(result.spare) : '—'}
       </output>
-    </div>
+      <ChevronDown className="spare-money-chevron" size={20} aria-hidden="true" />
+      </span>
+    </summary>
+    <div className="spare-money-content">
+        <p className="spare-money-intro">Enter your NatWest Joint account balance to work out how much spare money you have until your next payday.</p>
+        <p>{payday ? `Before ${payday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set a primary monthly income to calculate spare money.'}</p>
+
     <form className="spare-money-form" onSubmit={event => { event.preventDefault(); void save(); }}>
       <label htmlFor="natwest-joint-balance">Current NatWest Joint account balance (£)
         <input id="natwest-joint-balance" type="number" step="0.01" min="-9999999999.99" max="9999999999.99"
@@ -101,5 +107,7 @@ export function SpareMoney({ incomes, expenses, payday, today, bankHolidays, rem
       <div><span>Allowances still to pay</span><b>− {money(result.allowances)}</b></div>
     </div>}
     <p className="spare-money-hint">Includes outstanding expenses across all accounts. The next primary payday starts a new period and is excluded.</p>
+    </div>
+    </details>
   </section>;
 }

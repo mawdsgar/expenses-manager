@@ -43,3 +43,16 @@
   #root .spare-money-form input, #root .spare-money-form .btn-control { transition: none; }
   #root .spare-money-form .btn-control:hover:not(:disabled) { transform: none; }
 }
+
+#root summary.spare-money-heading { cursor: pointer; list-style: none; }
+#root summary.spare-money-heading::-webkit-details-marker { display: none; }
+#root summary.spare-money-heading:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 6px; border-radius: 8px; }
+#root .spare-money-summary-actions { display: flex; align-items: center; gap: 16px; }
+#root .spare-money-chevron { flex-shrink: 0; transition: transform 180ms ease; }
+#root .spare-money-disclosure[open] .spare-money-chevron { transform: rotate(180deg); }
+#root .spare-money-disclosure[open] .spare-money-content { animation: spare-money-enter 250ms ease-out both; }
+#root .spare-money-content > p { color: var(--text-secondary); line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) {
+  #root .spare-money-chevron { transition: none; }
+  #root .spare-money-disclosure[open] .spare-money-content { animation: none; }
+}
