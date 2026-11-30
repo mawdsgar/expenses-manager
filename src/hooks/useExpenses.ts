@@ -3,45 +3,36 @@ import { supabase } from '../lib/supabase';
 import type { Expense } from '../types/expense';
 import { normaliseExpense } from '../types/expense';
 
+const fetchExpenseRecords = async (): Promise<Expense[]> => {
+  const { data, error } = await supabase
+    .from('expenses')
+    .select('*')
+    .order('due_date', { ascending: true });
+
+  if (error) throw error;
+
+  // Transform snake_case from DB to camelCase for app
+  const transformedExpenses: Expense[] = (data || []).map((item) => normaliseExpense({
+    id: item.id,
+    payee: item.payee,
+    amount: Number(item.amount),
+    paidAmount: item.paid_amount == null ? undefined : Number(item.paid_amount),
+    dueDate: item.due_date,
+    category: item.category,
+    paid: Boolean(item.paid),
+    account: item.account,
+    frequency: item.frequency || 'Monthly',
+    intervalCount: item.interval_count == null ? undefined : Number(item.interval_count),
+    intervalUnit: item.interval_unit || undefined,
+  }));
+
+  return transformedExpenses;
+};
+
 export const useExpenses = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Fetch expenses from Supabase
-  const fetchExpenses = async () => {
-    try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('expenses')
-        .select('*')
-        .order('due_date', { ascending: true });
-
-      if (error) throw error;
-
-      // Transform snake_case from DB to camelCase for app
-      const transformedExpenses: Expense[] = (data || []).map((item) => normaliseExpense({
-        id: item.id,
-        payee: item.payee,
-        amount: Number(item.amount),
-        paidAmount: item.paid_amount == null ? undefined : Number(item.paid_amount),
-        dueDate: item.due_date,
-        category: item.category,
-        paid: Boolean(item.paid),
-        account: item.account,
-        frequency: item.frequency || 'Monthly',
-        intervalCount: item.interval_count == null ? undefined : Number(item.interval_count),
-        intervalUnit: item.interval_unit || undefined,
-      }));
-
-      setExpenses(transformedExpenses);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch expenses');
-      console.error('Error fetching expenses:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Add new expense
   const addExpense = async (expense: Omit<Expense, 'id'>) => {
@@ -128,7 +119,17 @@ export const useExpenses = () => {
   };
 
   useEffect(() => {
-    fetchExpenses();
+    let active = true;
+    const refreshExpenses = () => {
+      fetchExpenseRecords()
+        .then(records => { if (active) { setExpenses(records); setError(null); } })
+        .catch((err: unknown) => {
+          if (active) setError(err instanceof Error ? err.message : 'Failed to fetch expenses');
+          console.error('Error fetching expenses:', err);
+        })
+        .finally(() => { if (active) setLoading(false); });
+    };
+    refreshExpenses();
 
     // Subscribe to real-time changes
     const channel = supabase
@@ -137,12 +138,14 @@ export const useExpenses = () => {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'expenses' },
         () => {
-          fetchExpenses();
+          setLoading(true);
+          refreshExpenses();
         }
       )
       .subscribe();
 
     return () => {
+      active = false;
       supabase.removeChannel(channel);
     };
   }, []);

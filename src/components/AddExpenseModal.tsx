@@ -14,17 +14,22 @@ interface AddExpenseModalProps {
 }
 
 export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClose, onAdd, accounts, onAddAccount, editingExpense, onEdit }) => {
-  const [payee, setPayee] = useState('');
-  const [amount, setAmount] = useState('');
-  const [payments, setPayments] = useState<ExpensePayment[]>([]);
+  const [payee, setPayee] = useState(editingExpense?.payee ?? '');
+  const [amount, setAmount] = useState(editingExpense?.amount.toString() ?? '');
+  const [payments, setPayments] = useState<ExpensePayment[]>(() => {
+    if (!editingExpense) return [];
+    const entries = editingExpense.payments ?? [];
+    const unrecorded = Math.round((getExpensePaidAmount(editingExpense) - entries.reduce((sum, entry) => sum + entry.amount, 0)) * 100) / 100;
+    return unrecorded > 0 ? [...entries, { id: crypto.randomUUID(), amount: unrecorded, date: '', note: '' }] : entries;
+  });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [dueDate, setDueDate] = useState(new Date().toISOString().split('T')[0]);
-  const [frequency, setFrequency] = useState<Frequency>('Monthly');
-  const [intervalCount, setIntervalCount] = useState(6);
-  const [intervalUnit, setIntervalUnit] = useState<'Weeks' | 'Months'>('Weeks');
-  const [account, setAccount] = useState(accounts[0] || '');
-  const [category, setCategory] = useState<string>(categories[0]);
+  const [dueDate, setDueDate] = useState(() => editingExpense?.dueDate ?? new Date().toISOString().split('T')[0]);
+  const [frequency, setFrequency] = useState<Frequency>(editingExpense?.frequency ?? 'Monthly');
+  const [intervalCount, setIntervalCount] = useState(editingExpense?.intervalCount ?? 6);
+  const [intervalUnit, setIntervalUnit] = useState<'Weeks' | 'Months'>(editingExpense?.intervalUnit ?? 'Weeks');
+  const [account, setAccount] = useState(editingExpense?.account ?? accounts[0] ?? '');
+  const [category, setCategory] = useState<string>(editingExpense?.category ?? categories[0]);
   const [showAccountInput, setShowAccountInput] = useState(false);
   const [newAccountName, setNewAccountName] = useState('');
   const [customCategories, setCustomCategories] = useState<string[]>(() => {
@@ -44,36 +49,6 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
   useEffect(() => {
     localStorage.setItem('customCategories', JSON.stringify(customCategories));
   }, [customCategories]);
-
-  // Populate form when editing
-  useEffect(() => {
-    if (editingExpense) {
-      setPayee(editingExpense.payee);
-      setAmount(editingExpense.amount.toString());
-      const entries = editingExpense.payments ?? [];
-      const unrecorded = Math.round((getExpensePaidAmount(editingExpense) - entries.reduce((sum, entry) => sum + entry.amount, 0)) * 100) / 100;
-      setPayments(unrecorded > 0 ? [...entries, { id: crypto.randomUUID(), amount: unrecorded, date: '', note: '' }] : entries);
-      setSaveError('');
-      setDueDate(editingExpense.dueDate);
-      setFrequency(editingExpense.frequency);
-      setIntervalCount(editingExpense.intervalCount ?? 6);
-      setIntervalUnit(editingExpense.intervalUnit ?? 'Weeks');
-      setAccount(editingExpense.account);
-      setCategory(editingExpense.category);
-    } else {
-      // Reset form when not editing
-      setPayee('');
-      setAmount('');
-      setPayments([]);
-      setSaveError('');
-      setDueDate(new Date().toISOString().split('T')[0]);
-      setFrequency('Monthly');
-      setAccount(accounts[0] || '');
-      setCategory(categories[0]);
-      setShowCategoryInput(false);
-      setNewCategoryName('');
-    }
-  }, [editingExpense, accounts]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import type { SavingsAccount } from '../types/expense';
 
@@ -13,29 +13,11 @@ interface AddSavingsModalProps {
 const accountTypes = ['Easy Access', 'Cash ISA', 'Stocks & Shares ISA'];
 
 export const AddSavingsModal: React.FC<AddSavingsModalProps> = ({ isOpen, onClose, onAdd, editingSavings, onEdit }) => {
-  const [name, setName] = useState('');
-  const [balance, setBalance] = useState('');
-  const [accountType, setAccountType] = useState(accountTypes[0]);
-  const [interestRate, setInterestRate] = useState('');
-  const [isVariableRate, setIsVariableRate] = useState(false);
-
-  // Populate form when editing
-  useEffect(() => {
-    if (editingSavings) {
-      setName(editingSavings.name);
-      setBalance(editingSavings.balance.toString());
-      setAccountType(editingSavings.accountType);
-      setIsVariableRate(editingSavings.isVariableRate);
-      setInterestRate(editingSavings.interestRate?.toString() || '');
-    } else {
-      // Reset form when not editing
-      setName('');
-      setBalance('');
-      setAccountType(accountTypes[0]);
-      setInterestRate('');
-      setIsVariableRate(false);
-    }
-  }, [editingSavings]);
+  const [name, setName] = useState(editingSavings?.name ?? '');
+  const [balance, setBalance] = useState(editingSavings?.balance.toString() ?? '');
+  const [accountType, setAccountType] = useState(editingSavings?.accountType ?? accountTypes[0]);
+  const [interestRate, setInterestRate] = useState(editingSavings?.interestRate?.toString() ?? '');
+  const [isVariableRate, setIsVariableRate] = useState(editingSavings?.isVariableRate ?? false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

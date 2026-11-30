@@ -82,13 +82,15 @@ function App() {
   const [editingExpense, setEditingExpense] = useState<Expense | undefined>(undefined);
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
   // Table sorting state
-  const [sortField, setSortField] = useState<keyof Expense | 'amount' | 'dueDate'>('dueDate');
+  const [sortField, setSortField] = useState<'paid' | 'payee' | 'amount' | 'dueDate' | 'frequency' | 'account' | 'category'>('dueDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   // Date range filter state
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [accountFilter, setAccountFilter] = useState('');
   const expenseListRef = useRef<HTMLDivElement>(null);
   const showCategoryExpenses = (category: string) => {
     setCategoryFilter(category);
+    setAccountFilter('');
     setPaymentFilters(['Paid', 'Unpaid', 'Partially Paid']);
     setFromDate('');
     setToDate('');
@@ -156,7 +158,6 @@ function App() {
     allowanceName1: localStorage.getItem('allowanceName1') || 'Personal Allowance 1',
     allowanceName2: localStorage.getItem('allowanceName2') || 'Personal Allowance 2',
   }));
-  const [allowancesDirty, setAllowancesDirty] = useState(false);
   const [isSavingAllowances, setIsSavingAllowances] = useState(false);
   const [allowancesSaveError, setAllowancesSaveError] = useState<string | null>(null);
   const [allowancesLoaded, setAllowancesLoaded] = useState(false);
@@ -208,7 +209,7 @@ function App() {
         console.error('Failed to load incomes from Supabase:', error.message);
         return;
       }
-      const mapped = (data || []).map((row: any): Income => ({
+      const mapped = (data || []).map((row): Income => ({
         id: row.id,
         amount: Number(row.amount),
         frequency: row.frequency,
@@ -230,7 +231,7 @@ function App() {
         console.error('Failed to load expenses from Supabase:', error.message);
         return;
       }
-      const mapped = (data || []).map((row: any): Expense => normaliseExpense({
+      const mapped = (data || []).map((row): Expense => normaliseExpense({
         id: row.id,
         payee: row.payee,
         amount: Number(row.amount),
@@ -257,7 +258,7 @@ function App() {
         console.error('Failed to load savings from Supabase:', error.message);
         return;
       }
-      const mapped = (data || []).map((row: any): SavingsAccount => ({
+      const mapped = (data || []).map((row): SavingsAccount => ({
         id: row.id,
         name: row.name,
         balance: Number(row.balance),
@@ -327,16 +328,13 @@ function App() {
     localStorage.setItem('accounts', JSON.stringify(accounts));
   }, [accounts]);
 
-  useEffect(() => {
-    if (!allowancesLoaded) return;
-    setAllowancesDirty(
-      allowance1 !== allowancesLastSaved.allowance1 ||
-      allowance2 !== allowancesLastSaved.allowance2 ||
-      allowanceName1 !== allowancesLastSaved.allowanceName1 ||
-      allowanceName2 !== allowancesLastSaved.allowanceName2 ||
-      foodKidsFuel !== allowancesLastSaved.foodKidsFuel
-    );
-  }, [allowance1, allowance2, allowanceName1, allowanceName2, foodKidsFuel, allowancesLastSaved, allowancesLoaded]);
+  const allowancesDirty = allowancesLoaded && (
+    allowance1 !== allowancesLastSaved.allowance1 ||
+    allowance2 !== allowancesLastSaved.allowance2 ||
+    allowanceName1 !== allowancesLastSaved.allowanceName1 ||
+    allowanceName2 !== allowancesLastSaved.allowanceName2 ||
+    foodKidsFuel !== allowancesLastSaved.foodKidsFuel
+  );
 
   const saveAllowances = async () => {
     if (!allowancesLoaded) return;
@@ -382,9 +380,12 @@ function App() {
       setAllowanceName1(savedName1);
       setAllowanceName2(savedName2);
       setAllowancesLastSaved({ allowance1, allowance2, foodKidsFuel, allowanceName1: savedName1, allowanceName2: savedName2 });
-    } catch (error: any) {
-      console.error('Failed to save allowances:', error?.message || error);
-      setAllowancesSaveError(error?.message || 'Failed to save allowances');
+    } catch (error: unknown) {
+      console.error('Failed to save allowances:', error);
+      const message = error && typeof error === 'object' && 'message' in error
+        ? String(error.message)
+        : 'Failed to save allowances';
+      setAllowancesSaveError(message);
     } finally {
       setIsSavingAllowances(false);
     }
@@ -449,47 +450,51 @@ function App() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const updatedIncomes = incomes.map(income => {
-      const scheduledDueDate = new Date(`${income.dueDate}T00:00:00`);
-      const payDate = getAdjustedPayDate(income.dueDate, income.isSalary, bankHolidayDates);
-      scheduledDueDate.setHours(0, 0, 0, 0);
+    let cancelled = false;
+    const advanceIncomes = async () => {
+      const updatedIncomes = await Promise.all(incomes.map(async income => {
+        const scheduledDueDate = new Date(`${income.dueDate}T00:00:00`);
+        const payDate = getAdjustedPayDate(income.dueDate, income.isSalary, bankHolidayDates);
+        scheduledDueDate.setHours(0, 0, 0, 0);
 
-      const recurringSalary = income.isSalary && income.frequency !== 'One-time';
-      const shouldAdvance = income.frequency === 'Monthly' || recurringSalary;
-      if (payDate.getTime() === today.getTime() && shouldAdvance) {
-        let newDueDate: Date;
-        if (income.frequency === 'Weekly') {
-          newDueDate = new Date(scheduledDueDate);
-          newDueDate.setDate(newDueDate.getDate() + 7);
-        } else {
-          newDueDate = addMonthsClamped(scheduledDueDate, income.frequency === 'Yearly' ? 12 : 1);
-        }
+        const recurringSalary = income.isSalary && income.frequency !== 'One-time';
+        const shouldAdvance = income.frequency === 'Monthly' || recurringSalary;
+        if (payDate.getTime() === today.getTime() && shouldAdvance) {
+          let newDueDate: Date;
+          if (income.frequency === 'Weekly') {
+            newDueDate = new Date(scheduledDueDate);
+            newDueDate.setDate(newDueDate.getDate() + 7);
+          } else {
+            newDueDate = addMonthsClamped(scheduledDueDate, income.frequency === 'Yearly' ? 12 : 1);
+          }
         
-        const next = {
-          ...income,
-          dueDate: toDateKey(newDueDate)
-        };
-        // Also persist to Supabase if enabled
-        if (supabaseEnabled) {
-          supabase
-            .from('incomes')
-            .update({ due_date: next.dueDate })
-            .eq('id', income.id)
-            .then(({ error }) => {
-              if (error) console.error('Failed to bump income due date in Supabase:', error.message);
-            });
+          const next = {
+            ...income,
+            dueDate: toDateKey(newDueDate)
+          };
+          // Also persist to Supabase if enabled
+          if (supabaseEnabled) {
+            await supabase
+              .from('incomes')
+              .update({ due_date: next.dueDate })
+              .eq('id', income.id)
+              .then(({ error }) => {
+                if (error) console.error('Failed to bump income due date in Supabase:', error.message);
+              });
+          }
+          return next;
         }
-        return next;
-      }
       
-      return income;
-    });
+        return income;
+      }));
 
-    // Only update if there were changes
-    if (JSON.stringify(updatedIncomes) !== JSON.stringify(incomes)) {
-      setIncomes(updatedIncomes);
-    }
-  }, [incomes, bankHolidayDates, bankHolidaysLoaded]);
+      if (!cancelled && JSON.stringify(updatedIncomes) !== JSON.stringify(incomes)) {
+        setIncomes(updatedIncomes);
+      }
+    };
+    void advanceIncomes();
+    return () => { cancelled = true; };
+  }, [incomes, bankHolidayDates, bankHolidaysLoaded, supabaseEnabled]);
 
   const addExpense = (expense: Omit<Expense, 'id'>) => {
     const insert = async () => {
@@ -1097,8 +1102,8 @@ function App() {
 
   // Sorting helpers
   const compareValues = (a: Expense, b: Expense, field: typeof sortField) => {
-    let av: any;
-    let bv: any;
+    let av: string | number;
+    let bv: string | number;
     switch (field) {
       case 'amount':
         av = a.amount; bv = b.amount; break;
@@ -1116,17 +1121,19 @@ function App() {
         av = a.account.toLowerCase(); bv = b.account.toLowerCase(); break;
       case 'category':
         av = a.category.toLowerCase(); bv = b.category.toLowerCase(); break;
-      default:
-        av = a[field as keyof Expense];
-        bv = b[field as keyof Expense];
     }
     if (av < bv) return -1;
     if (av > bv) return 1;
     return 0;
   };
 
-  // Apply date range filtering (inclusive) before sorting
+  const expenseAccounts = [...new Set([...accounts, ...expenses.map(expense => expense.account)])]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+
+  // Apply account, category, payment status and date filters before sorting
   const filteredExpenses = expenses.filter((e) => {
+    if (accountFilter && e.account !== accountFilter) return false;
     if (categoryFilter && e.category !== categoryFilter) return false;
     const paymentStatus = e.paid ? 'Paid' : getExpensePaidAmount(e) > 0 ? 'Partially Paid' : 'Unpaid';
     if (!paymentFilters.includes(paymentStatus)) return false;
@@ -1946,6 +1953,20 @@ function App() {
                 <button className="btn-control" onClick={newCycle}><RotateCcw size={15} /> New cycle</button>
                 <button className="btn-control" onClick={markAllUnpaid}>Mark all unpaid</button>
                 <button className="btn-control" onClick={markAllPaid}>Mark all paid</button>
+                <label className="account-filter" htmlFor="expense-account-filter">
+                  Account
+                  <select
+                    id="expense-account-filter"
+                    className="form-select"
+                    value={accountFilter}
+                    onChange={(event) => setAccountFilter(event.target.value)}
+                  >
+                    <option value="">All accounts</option>
+                    {expenseAccounts.map(account => (
+                      <option key={account} value={account}>{account}</option>
+                    ))}
+                  </select>
+                </label>
                 <fieldset className="payment-filters">
                   <legend>Payment status</legend>
                   {['Paid', 'Unpaid', 'Partially Paid'].map((status) => (
@@ -2149,7 +2170,8 @@ function App() {
       </div>
 
       {/* Modals */}
-      <AddExpenseModal
+      {showExpenseModal && <AddExpenseModal
+        key={editingExpense?.id ?? "new"}
         isOpen={showExpenseModal}
         onClose={closeExpenseModal}
         onAdd={addExpense}
@@ -2157,22 +2179,24 @@ function App() {
         onAddAccount={addAccount}
         editingExpense={editingExpense}
         onEdit={editExpense}
-      />
-      <AddIncomeModal
+      />}
+      {showIncomeModal && <AddIncomeModal
+        key={editingIncome?.id ?? "new"}
         isOpen={showIncomeModal}
         onClose={closeIncomeModal}
         onAdd={addIncome}
         editingIncome={editingIncome}
         onEdit={editIncome}
         existingIncomes={incomes}
-      />
-      <AddSavingsModal
+      />}
+      {showSavingsModal && <AddSavingsModal
+        key={editingSavings?.id ?? "new"}
         isOpen={showSavingsModal}
         onClose={closeSavingsModal}
         onAdd={addSavingsAccount}
         editingSavings={editingSavings}
         onEdit={editSavingsAccount}
-      />
+      />}
 
       {/* Undo notification */}
       {undoTimer > 0 && undoExpenses && (

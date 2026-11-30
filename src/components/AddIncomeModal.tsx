@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { CalendarDays, X } from 'lucide-react';
 import type { Income, Frequency } from '../types/expense';
 import { frequencies } from '../types/expense';
@@ -13,34 +13,13 @@ interface AddIncomeModalProps {
 }
 
 export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({ isOpen, onClose, onAdd, editingIncome, onEdit, existingIncomes }) => {
-  const [amount, setAmount] = useState('');
-  const [frequency, setFrequency] = useState<Frequency>('Monthly');
-  const [from, setFrom] = useState('');
-  const [dueDate, setDueDate] = useState(new Date().toISOString().split('T')[0]);
-  const [isPrimary, setIsPrimary] = useState(false);
-  const [isSalary, setIsSalary] = useState(false);
+  const [amount, setAmount] = useState(editingIncome?.amount.toString() ?? '');
+  const [frequency, setFrequency] = useState<Frequency>(editingIncome?.frequency ?? 'Monthly');
+  const [from, setFrom] = useState(editingIncome?.from ?? '');
+  const [dueDate, setDueDate] = useState(() => editingIncome?.dueDate ?? new Date().toISOString().split('T')[0]);
+  const [isPrimary, setIsPrimary] = useState(editingIncome?.isPrimary ?? false);
+  const [isSalary, setIsSalary] = useState(editingIncome?.isSalary ?? false);
   const [primaryError, setPrimaryError] = useState('');
-
-  // Populate form when editing
-  useEffect(() => {
-    setPrimaryError(''); // Clear error
-    if (editingIncome) {
-      setAmount(editingIncome.amount.toString());
-      setFrequency(editingIncome.frequency);
-      setFrom(editingIncome.from);
-      setDueDate(editingIncome.dueDate);
-      setIsPrimary(editingIncome.isPrimary);
-      setIsSalary(editingIncome.isSalary ?? false);
-    } else {
-      // Reset form when not editing
-      setAmount('');
-      setFrequency('Monthly');
-      setFrom('');
-      setDueDate(new Date().toISOString().split('T')[0]);
-      setIsPrimary(false);
-      setIsSalary(false);
-    }
-  }, [editingIncome, isOpen]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
