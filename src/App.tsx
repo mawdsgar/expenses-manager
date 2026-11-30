@@ -52,6 +52,13 @@ const nextIncomeDueDate = (income: Income) => {
 };
 
 function App() {
+  const [isMobileView, setIsMobileView] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 760px)');
+    const update = () => setIsMobileView(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const [activeNavigation, setActiveNavigation] = useState('Overview');
   const [activeWorkspace, setActiveWorkspace] = useState<'overview' | 'renovation'>('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
@@ -1126,14 +1133,14 @@ function App() {
     if (categoryFilter && e.category !== categoryFilter) return false;
     const paymentStatus = e.paid ? 'Paid' : getExpensePaidAmount(e) > 0 ? 'Partially Paid' : 'Unpaid';
     if (!paymentFilters.includes(paymentStatus)) return false;
-    if (fromDate) {
+    if (!isMobileView && fromDate) {
       const eDate = new Date(e.dueDate);
       const fDate = new Date(fromDate);
       eDate.setHours(0,0,0,0);
       fDate.setHours(0,0,0,0);
       if (eDate < fDate) return false;
     }
-    if (toDate) {
+    if (!isMobileView && toDate) {
       const eDate = new Date(e.dueDate);
       const tDate = new Date(toDate);
       eDate.setHours(0,0,0,0);
@@ -1786,10 +1793,10 @@ function App() {
                 </div>
               )}
               <div className="table-controls">
-                <button className="btn-control" onClick={exportToExcel}><Download size={15} /> Export</button>
+                <button className="btn-control expense-desktop-control" onClick={exportToExcel}><Download size={15} /> Export</button>
                 <button className="btn-control" onClick={newCycle}><RotateCcw size={15} /> New cycle</button>
-                <button className="btn-control" onClick={markAllUnpaid}>Mark all unpaid</button>
-                <button className="btn-control" onClick={markAllPaid}>Mark all paid</button>
+                <button className="btn-control expense-desktop-control" onClick={markAllUnpaid}>Mark all unpaid</button>
+                <button className="btn-control expense-desktop-control" onClick={markAllPaid}>Mark all paid</button>
                 <label className="account-filter" htmlFor="expense-account-filter">
                   Account
                   <select
@@ -1821,7 +1828,7 @@ function App() {
                     </label>
                   ))}
                 </fieldset>
-                <div className="date-range">
+                <div className="date-range expense-desktop-control">
                   <span className="date-range-label"><CalendarDays size={15} /> Date range</span>
                   <label className="date-range-field">From<input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} /></label>
                   <label className="date-range-field">To<input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} /></label>
@@ -1905,7 +1912,7 @@ function App() {
                         className={expense.paid ? 'expense-row-paid' : getExpensePaidAmount(expense) > 0 ? 'expense-row-part-paid' : 'expense-row-unpaid'}
                       >
                         <td data-label="Paid">
-                          <div className="payment-status-cell">
+                          <label className="payment-status-cell">
                             <input
                               type="checkbox"
                               className="paid-checkbox"
@@ -1914,7 +1921,7 @@ function App() {
                               aria-label={`Mark ${expense.payee} as ${expense.paid ? 'unpaid' : 'paid'}`}
                             />
 
-                          </div>
+                          </label>
                         </td>
                         <td data-label="Payee">{expense.payee}
                           {!!expense.payments?.length && <details className="expense-payment-details">
@@ -1934,24 +1941,6 @@ function App() {
                                   {formatCurrency(getExpenseRemainingAmount(expense))} remaining
                                 </span>
                               )}
-                            </div>
-                            <div className="expense-mobile-actions mobile-only">
-                              <button
-                                className="btn-edit"
-                                onClick={() => openEditExpense(expense)}
-                                title="Edit"
-                                aria-label="Edit"
-                              >
-                                <Pencil size={13} />
-                              </button>
-                              <button
-                                className="btn-delete"
-                                onClick={() => requestDeleteExpense(expense.id)}
-                                title="Delete"
-                                aria-label="Delete"
-                              >
-                                <Trash2 size={13} />
-                              </button>
                             </div>
                           </div>
                         </td>
@@ -1976,8 +1965,8 @@ function App() {
                           </span>
                         </td>
                         <td data-label="Actions">
-                          <button className="btn-edit" onClick={() => openEditExpense(expense)} aria-label="Edit expense"><Pencil size={13} /></button>
-                          <button className="btn-delete" onClick={() => requestDeleteExpense(expense.id)}>
+                          <button className="btn-edit" onClick={() => openEditExpense(expense)} aria-label={`Edit ${expense.payee}`}><Pencil size={13} /></button>
+                          <button className="btn-delete" onClick={() => requestDeleteExpense(expense.id)} aria-label={`Delete ${expense.payee}`}>
                             <Trash2 size={13} />
                           </button>
                         </td>
