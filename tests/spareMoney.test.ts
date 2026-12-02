@@ -33,12 +33,23 @@ test('accepts zero and negative balances and shows shortfalls without clamping',
   assert.equal(calculateSpareMoney({ ...base, balance: -250 }).spare, -50);
 });
 
-test('includes income due today and excludes overdue income and next payday income', () => {
+test('includes overdue unpaid income and income due today, but excludes assumed-received salary and next payday income', () => {
   const result = calculateSpareMoney({ ...base, incomes: [
     income('2026-11-29', 500), income('2026-11-30', 38),
+    income('2026-11-29', 700, true),
     income('2026-12-23', 6000, true), income('2026-12-24', 1500),
   ] });
-  assert.equal(result.incoming, 38);
+  assert.equal(result.incoming, 538);
+});
+
+test('counts 1 Dec income as still due when calculating on 2 Dec', () => {
+  const result = calculateSpareMoney({
+    ...base,
+    today: new Date('2026-12-02T00:00:00'),
+    payday: new Date('2026-12-24T00:00:00'),
+    incomes: [income('2026-12-01', 1250)],
+  });
+  assert.equal(result.incoming, 1250);
 });
 
 test('keeps overdue expenses but excludes expenses due on or after payday', () => {

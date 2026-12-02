@@ -20,8 +20,9 @@ export function calculateSpareMoney({ balance, incomes, expenses, today, payday,
   const cents = (amount: number) => Math.round(amount * 100);
   const incoming = incomes.reduce((sum, income) => {
     const due = getAdjustedPayDate(income.dueDate, income.isSalary, bankHolidays);
-    // Salary due today is already assumed received and is part of the bank balance.
-    return due >= start && due < end && !(income.isSalary && due.getTime() === start.getTime())
+    // Salary due today or earlier is assumed received and is part of the bank balance.
+    // Other income remains outstanding until its due date is advanced by "Mark as paid".
+    return due < end && !(income.isSalary && due <= start)
       ? sum + cents(income.amount) : sum;
   }, 0);
   const outgoing = expenses.reduce((sum, expense) =>
